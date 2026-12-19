@@ -62,7 +62,22 @@ const WAVE_PHASE_FRACTION := 0.5
 ## Honey each word's bees or wax cost to raise. Honey only comes back in
 ## during the day (the wave), when foragers bring in nectar. Pangrams are free:
 ## the colony raises a queen on its own.
-const WORD_COST := {"comb": 1.0, "soldier": 2.0, "worker": 3.0, "nurse": 3.0, "tower": 5.0, "queen": 0.0}
+const WORD_COST := {"comb": 1.0, "soldier": 2.0, "worker": 3.0, "nurse": 3.0, "flower": 2.0, "tower": 5.0, "queen": 0.0}
+
+# --- The day cycle: dawn (timed, hive work and shopping), day (foraging and
+# attacks, spelling the whole time), dusk (report, market, new letters).
+const DAWN_TIME := 45.0          # seconds of early morning before the bees fly
+const EARLY_CASH_EVERY := 5.0    # $1 for every this many seconds of dawn skipped
+const DAY_MIN := 60.0            # the day lasts at least this long
+const DAY_SPAWN_FRACTION := 0.75 # attackers arrive over this part of the day
+const WARN_TIME := 4.0           # seconds of warning before an attacker shows up
+const PUZZLE_COST := 8           # cash for fresh letters at dusk
+const FREE_PUZZLE_AT := 0.7      # letters picked this clean are replaced free
+const COMBO_WINDOW := 6.0        # seconds between words to keep a combo going
+const COMBO_MAX := 5
+const PANGRAM_CASH := 25
+const GOAL_CASH := 5
+const SEASON := "Spring"
 
 # --- Shop (build phase) ----------------------------------------------------------
 # Honey sells for cash; cash buys real beekeeping supplies.

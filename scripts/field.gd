@@ -36,8 +36,13 @@ var upgrades := {}              # apiary-wide shop items (bear_fence, ...)
 var mite_shield := false         # mite treatment: next varroa arrival does nothing
 var zap_timer := 0.0
 var swarm_ready := false        # a mated queen is waiting for the player to pick a slot
-var spawn_queue: Array = []     # [{time, kind, edge}]
+var spawn_queue: Array = []     # [{time, kind, edge, pos}]
 var wave_clock := 0.0
+var day_length := 60.0          # the day (wave) ends after this, once attackers are gone
+var planted := 0                # flowers planted by the player this run
+## Plants the player can put down, in order. A map sets this to its own
+## real honey plants (Maps.get_map(id)["flowers"]).
+var plant_kinds: Array = FlowerScript.KINDS
 var hp_scale := 1.0
 var varroa_timer := 0.0
 var varroa_active := false
@@ -92,6 +97,9 @@ func set_map(id: String) -> void:
 
 
 func reset_run() -> void:
+	# Flowers the player planted go; the meadow's own stay.
+	flowers = flowers.slice(0, FLOWER_SPOTS.size())
+	planted = 0
 	for n in units_layer.get_children():
 		if not (n in flowers):
 			n.queue_free()
@@ -209,6 +217,37 @@ func pick_flower(p: Vector2) -> Node2D:
 	return best
 
 
+## Day progress 0..1 (the sun's path across the sky).
+func day_progress() -> float:
+	return clampf(wave_clock / maxf(day_length, 1.0), 0.0, 1.0)
+
+
+## Can a flower be planted at p (field coordinates)?
+func can_plant(p: Vector2) -> bool:
+	if p.x < 30 or p.x > SIZE.x - 30 or p.y < 60 or p.y > SIZE.y - 20:
+		return false
+	for s in SLOTS:
+		if p.distance_to(s) < 70.0:
+			return false
+	for f in flowers:
+		if p.distance_to(f.position) < 44.0:
+			return false
+	return true
+
+
+## Plants a real honey plant the player earned with a 7-letter word.
+func plant_flower(p: Vector2) -> Node2D:
+	var f: Node2D = FlowerScript.new()
+	f.position = p
+	f.kind = plant_kinds[planted % plant_kinds.size()]
+	f.scale = Vector2(1.35, 1.35)
+	units_layer.add_child(f)
+	flowers.append(f)
+	planted += 1
+	puff(p)
+	return f
+
+
 func nearest_edge(p: Vector2) -> Vector2:
 	var opts := [Vector2(-40, p.y), Vector2(SIZE.x + 40, p.y), Vector2(p.x, -40)]
 	var best: Vector2 = opts[0]
@@ -319,11 +358,15 @@ func start_wave(wave: Dictionary, index: int = 0) -> void:
 	entries.shuffle()
 	# Bosses enter after the first few attackers.
 	var n := entries.size()
+	day_length = D.DAY_MIN
+	var window: float = D.DAY_MIN * D.DAY_SPAWN_FRACTION - D.WARN_TIME
 	for i in n:
 		var e: Dictionary = entries[i]
-		var t := D.SPAWN_WINDOW * float(i) / maxf(n - 1, 1)
+		e["pos"] = _spawn_point(e["edge"])
+		# Everyone gets a warning marker first, so attacks are seen coming.
+		var t: float = D.WARN_TIME + window * float(i) / maxf(n - 1, 1)
 		if D.ENEMIES[e["kind"]].get("boss", false):
-			t = 8.0
+			t = 8.0 + D.WARN_TIME
 		e["time"] = t + rng.randf_range(0.0, 1.5)
 		spawn_queue.append(e)
 	spawn_queue.sort_custom(func(a, b): return a["time"] < b["time"])
@@ -348,8 +391,8 @@ func _spawn_point(edge: String) -> Vector2:
 			return Vector2(rng.randf_range(60, SIZE.x - 60), -30)
 
 
-func _spawn(kind: String, edge: String) -> void:
-	var p := _spawn_point(edge)
+func _spawn(kind: String, edge: String, at: Vector2 = Vector2.INF) -> void:
+	var p := _spawn_point(edge) if at == Vector2.INF else at
 	if kind == "ant":
 		for i in D.ANT_COLUMN_SIZE:
 			_spawn_one("ant", p + Vector2(rng.randf_range(-6, 6), 0) - (Vector2(360, 330) - p).normalized() * i * 14.0)
@@ -391,7 +434,7 @@ func _process(delta: float) -> void:
 	wave_clock += delta
 	while spawn_queue.size() > 0 and spawn_queue[0]["time"] <= wave_clock:
 		var s: Dictionary = spawn_queue.pop_front()
-		_spawn(s["kind"], s["edge"])
+		_spawn(s["kind"], s["edge"], s.get("pos", Vector2.INF))
 	for f in flowers:
 		f.regrow(delta)
 	_rehatch(delta)
@@ -403,7 +446,7 @@ func _process(delta: float) -> void:
 			_varroa_tick()
 	enemies = enemies.filter(func(e): return is_instance_valid(e) and not e.dead)
 	bees = bees.filter(func(b): return is_instance_valid(b) and not b.dead)
-	if spawn_queue.is_empty() and enemies.is_empty():
+	if spawn_queue.is_empty() and enemies.is_empty() and wave_clock >= day_length:
 		wave_active = false
 		event.emit("wave_cleared", {})
 
@@ -613,3 +656,30 @@ func _draw() -> void:
 			IsoScript.ground_ellipse(self, p, 58 + glow * 6.0, Color(1, 0.92, 0.3, 0.9), 4.0)
 		IsoScript.cinder_block(self, p + Vector2(-18, -2), 30, 12)
 		IsoScript.cinder_block(self, p + Vector2(18, 2), 30, 12)
+	_draw_warnings()
+
+
+## Pulsing markers where attackers are about to come in.
+func _draw_warnings() -> void:
+	if not wave_active:
+		return
+	var font: Font = ThemeDB.fallback_font
+	var pulse := 0.5 + 0.5 * sin(Time.get_ticks_msec() / 120.0)
+	var shown := {}
+	for s in spawn_queue:
+		var dt: float = s["time"] - wave_clock
+		if dt > D.WARN_TIME:
+			break
+		if not s.has("pos"):
+			continue
+		var p: Vector2 = (s["pos"] as Vector2).clamp(Vector2(26, 26), SIZE - Vector2(26, 26))
+		var key := Vector2i(p / 40.0)
+		if shown.has(key):
+			continue
+		shown[key] = true
+		var big: bool = D.ENEMIES[s["kind"]].get("boss", false)
+		var r := (26.0 if big else 18.0) + pulse * 4.0
+		draw_circle(p, r, Color(0.85, 0.12, 0.08, 0.55 + 0.35 * pulse))
+		draw_arc(p, r, 0, TAU, 28, Color(1, 0.95, 0.8), 3.0)
+		draw_string(font, p + Vector2(-6, 9), "!", HORIZONTAL_ALIGNMENT_CENTER, -1, 26, Color.WHITE)
+
