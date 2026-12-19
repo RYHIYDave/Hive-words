@@ -13,6 +13,7 @@ const HiveViewScript := preload("res://scripts/hive_view.gd")
 const ShopViewScript := preload("res://scripts/shop_view.gd")
 const MapPickerScript := preload("res://scripts/map_picker.gd")
 const Maps := preload("res://scripts/maps.gd")
+const WordsViewScript := preload("res://scripts/words_view.gd")
 const L := preload("res://scripts/brian_lines.gd")
 const SAVE_PATH := "user://hive_words.cfg"
 
@@ -96,6 +97,8 @@ var guide_button: Button
 var open_button: Button
 var shop_button: Button
 var shop_view: Control
+var words_view: Control
+var words_button: Button
 var cash := 0
 var hive_view: Control
 var map_picker: Control
@@ -251,7 +254,11 @@ func _build_ui() -> void:
 	shop_view.buy.connect(_on_buy)
 	shop_view.sell.connect(_on_sell)
 	shop_view.closed.connect(_close_shop)
-	map_button = _button("Change map", Vector2(W - 174, FIELD_Y + 12), Vector2(160, 50), _open_maps, 20)
+	words_button = _button("Words", Vector2(W - 194, FIELD_Y + 12), Vector2(180, 50), _open_words, 20)
+	words_view = WordsViewScript.new()
+	ui.add_child(words_view)
+	words_view.closed.connect(_close_words)
+	map_button = _button("Change map", Vector2(W - 194, FIELD_Y + 70), Vector2(180, 50), _open_maps, 20)
 	brian = BrianScript.new()
 	brian.position = Vector2(10, FIELD_Y + FieldScript.SIZE.y - 186)
 	brian.size = Vector2(W - 20, 178)
@@ -391,6 +398,7 @@ func new_run() -> void:
 	field.hives[0].soldier_target = 2
 	for i in 2:
 		field.spawn_bee(field.hives[0], "soldier")
+	_debug_boxes()
 	phase = "build"
 	wave_index = 0
 	current = ""
@@ -770,6 +778,22 @@ func _mating_flight(h: Node2D) -> String:
 	return "She mated with %d drones: laying at full speed." % used
 
 
+## Test hook for screenshots: "?boxes" in the page address starts the run
+## with a second deep and two supers. Has no effect otherwise.
+func _debug_boxes() -> void:
+	if not OS.has_feature("web"):
+		return
+	var q = JavaScriptBridge.eval("window.location.search", true)
+	if typeof(q) == TYPE_STRING and "boxes" in q:
+		var h: Node2D = field.hives[0]
+		h.add_box("deep")
+		h.add_box("super")
+		h.add_box("super")
+		for i in 10:
+			h.draw_next_frame()
+		h.nurses = 2
+
+
 # --- Hive boxes and frames ----------------------------------------------------------
 
 func _open_hive() -> void:
@@ -779,7 +803,9 @@ func _open_hive() -> void:
 	if phase != "build":
 		toast("Never open a hive mid-attack. Wait for the build phase.", 2.0)
 		return
-	hive_view.open(h, "Hive %d" % (h.slot_index + 1))
+	hive_view.open(h, "Hive %d" % (h.slot_index + 1), {
+		"workers": field.bees_of(h, "worker"), "soldiers": field.bees_of(h, "soldier"),
+		"nurses": h.nurses, "drones": drones})
 	# Brian talks from the empty space under the box stack while it's open.
 	brian.position.y = 770.0
 	sfx.play("tap")
@@ -810,8 +836,8 @@ func _on_frame_tapped(bi: int, fi: int) -> void:
 		msg += " Bees will build it that way when you spell a 3-letter word."
 	if lost > 0.0:
 		msg += " Less storage: %d honey spilled." % int(round(lost))
+	hive_view.frame_changed()
 	hive_view.flash(msg)
-	hive_view.refresh()
 	_refresh()
 
 
@@ -982,6 +1008,10 @@ func _unhandled_input(ev: InputEvent) -> void:
 			if ev.keycode == KEY_ESCAPE:
 				_close_shop()
 			return
+		if words_view.visible and not overlay.visible:
+			if ev.keycode in [KEY_ESCAPE, KEY_ENTER, KEY_KP_ENTER, KEY_SPACE]:
+				_close_words()
+			return
 		if hive_view.visible and not overlay.visible:
 			if ev.keycode in [KEY_ESCAPE, KEY_ENTER, KEY_KP_ENTER, KEY_SPACE]:
 				_close_hive()
@@ -1005,7 +1035,7 @@ func _unhandled_input(ev: InputEvent) -> void:
 	var pos := Vector2.INF
 	if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
 		pos = ev.position
-	if pos == Vector2.INF or overlay.visible or hive_view.visible or shop_view.visible:
+	if pos == Vector2.INF or overlay.visible or hive_view.visible or shop_view.visible or words_view.visible:
 		return
 	var fp: Vector2 = pos - field.position
 	if fp.y < 0 or fp.y > FieldScript.SIZE.y:
@@ -1111,7 +1141,21 @@ func _color_word() -> void:
 		word_label.add_theme_color_override("font_color", Color(0.55, 0.45, 0.35))
 
 
+func _open_words() -> void:
+	words_view.show_for(puzzle)
+	sfx.play("tap")
+	_refresh()
+
+
+func _close_words() -> void:
+	words_view.visible = false
+	_refresh()
+
+
 func _refresh() -> void:
+	if words_button and puzzle:
+		words_button.text = "Words %d/%d" % [puzzle.found_this_wave.size(), puzzle.words.size()]
+		words_button.visible = not (hive_view.visible or shop_view.visible or words_view.visible)
 	honey_label.text = "Honey %d  $%d" % [int(field.total_honey()), cash]
 	wave_label.text = "Wave %d / %d" % [mini(wave_index + 1, D.WAVES.size()), D.WAVES.size()]
 	if phase == "build":
@@ -1129,7 +1173,7 @@ func _refresh() -> void:
 	open_button.visible = phase == "build" and h != null
 	shop_button.visible = phase == "build" and not hive_view.visible and not shop_view.visible
 	# The map is picked before the first wave; after that it's locked for the run.
-	map_button.visible = phase == "build" and wave_index == 0 and not hive_view.visible and not shop_view.visible
+	map_button.visible = phase == "build" and wave_index == 0 and not hive_view.visible and not shop_view.visible and not words_view.visible
 	go_button.text = "Release wave %d" % (wave_index + 1) if phase == "build" else "Wave in progress"
 	if phase == "build" and D.WAVES[wave_index].get("boss", false):
 		go_button.text = "Face the black bear"
