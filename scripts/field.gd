@@ -18,11 +18,10 @@ const SIZE := Vector2(720, 660)
 # Fixed, hand-placed hive slots. Slot 0 is the starting hive.
 const SLOTS := [Vector2(360, 330), Vector2(150, 175), Vector2(570, 175), Vector2(360, 560)]
 const FLOWER_SPOTS := [
-	Vector2(80, 330), Vector2(640, 330), Vector2(250, 90), Vector2(470, 90),
+	Vector2(80, 330), Vector2(640, 330), Vector2(265, 128), Vector2(470, 112),
 	Vector2(230, 450), Vector2(500, 460), Vector2(110, 560), Vector2(610, 570),
-	Vector2(260, 270), Vector2(460, 250), Vector2(80, 80), Vector2(650, 80),
+	Vector2(260, 270), Vector2(460, 250), Vector2(45, 150), Vector2(660, 110),
 ]
-const PETALS := [Color(0.95, 0.5, 0.7), Color(0.65, 0.5, 0.95), Color(1, 1, 1), Color(0.98, 0.6, 0.25), Color(0.5, 0.7, 1.0)]
 
 var rng := RandomNumberGenerator.new()
 var hives: Array = []          # index = slot; null when empty
@@ -41,6 +40,7 @@ var varroa_active := false
 var units_layer: Node2D
 var fx_layer: Node2D
 var grass: Array = []
+var meadow_tex: Texture2D
 
 
 func _ready() -> void:
@@ -60,7 +60,8 @@ func _ready() -> void:
 	for i in FLOWER_SPOTS.size():
 		var f: Node2D = FlowerScript.new()
 		f.position = FLOWER_SPOTS[i]
-		f.petal_color = PETALS[i % PETALS.size()]
+		f.kind = FlowerScript.KINDS[i % FlowerScript.KINDS.size()]
+		f.scale = Vector2(1.35, 1.35)
 		units_layer.add_child(f)
 		flowers.append(f)
 	for i in 140:
@@ -471,6 +472,10 @@ func on_honey_stolen(e: Node2D, h: Node2D, amount: float) -> void:
 		event.emit("honey_stolen", {"amount": amount})
 
 
+func on_foraged(f: Node2D) -> void:
+	event.emit("foraged", {"kind": f.kind})
+
+
 func on_nectar_delivered(h: Node2D, amount: float) -> void:
 	event.emit("nectar", {"amount": amount})
 
@@ -503,6 +508,14 @@ func wave_end_colony() -> Dictionary:
 # --- Drawing ---------------------------------------------------------------------
 
 func _draw_ground(g: Node2D) -> void:
+	# Painted isometric lawn (art/meadow.png); the drawn grid is the fallback.
+	# Keep a reference: a texture loaded only inside the draw call is freed
+	# right after it, and the lawn renders blank.
+	if meadow_tex == null and ResourceLoader.exists("res://art/meadow.png"):
+		meadow_tex = load("res://art/meadow.png")
+	if meadow_tex:
+		g.draw_texture_rect(meadow_tex, Rect2(Vector2.ZERO, SIZE), false)
+		return
 	g.draw_rect(Rect2(Vector2.ZERO, SIZE), Color(0.47, 0.7, 0.33))
 	# Mown-lawn diamonds on a 2:1 isometric grid.
 	var t: Vector2 = IsoScript.TILE
@@ -540,5 +553,5 @@ func _draw() -> void:
 		IsoScript.ground_ellipse(self, p + Vector2(0, 6), 52, Color(0, 0, 0, 0.15))
 		if swarm_ready:
 			IsoScript.ground_ellipse(self, p, 58 + glow * 6.0, Color(1, 0.92, 0.3, 0.9), 4.0)
-		IsoScript.box(self, p + Vector2(-22, 0), 34, 10, Color(0.62, 0.6, 0.56))
-		IsoScript.box(self, p + Vector2(22, 0), 34, 10, Color(0.62, 0.6, 0.56))
+		IsoScript.cinder_block(self, p + Vector2(-18, -2), 30, 12)
+		IsoScript.cinder_block(self, p + Vector2(18, 2), 30, 12)

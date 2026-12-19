@@ -126,6 +126,26 @@ const GUIDE := {
 		"text": "Most beekeepers use boxes with removable wooden frames, a design Lorenzo Langstroth patented in 1852. He noticed bees leave a gap of about a centimetre (\"bee space\") between combs, so frames spaced just right can be lifted out without tearing comb. Deep boxes at the bottom hold the brood nest. Shorter honey supers go on top, above a queen excluder whose gaps let workers through but not the bigger queen.",
 		"wave_line": "Movable frames let beekeepers check on a colony without wrecking it.",
 	},
+	"dandelion": {
+		"title": "Dandelion",
+		"text": "Each dandelion \"flower\" is really a cluster of 100 or more tiny florets. Dandelions bloom early in spring, when little else does, so they give bees pollen and nectar just as colonies start to grow. Leaving some in a lawn feeds the bees.",
+		"wave_line": "Dandelions feed bees in early spring when food is scarce.",
+	},
+	"clover": {
+		"title": "White clover",
+		"text": "White clover is a classic honey plant. Each round head is made of dozens of small flowers, and it makes a light, mild honey. A lawn with clover in it is a lawn that feeds bees.",
+		"wave_line": "Clover lawns make light, mild honey.",
+	},
+	"goldenrod": {
+		"title": "Goldenrod",
+		"text": "Goldenrod blooms in late summer and fall, and bees use it to fill the hive before winter. It often gets blamed for hay fever, but its pollen is heavy and carried by insects; ragweed, which blooms at the same time, is the real culprit.",
+		"wave_line": "Goldenrod helps colonies store honey for winter.",
+	},
+	"star_thistle": {
+		"title": "Yellow star-thistle",
+		"text": "Yellow star-thistle is a spiny weed from Europe and Asia that has spread across western US rangeland, where ranchers fight it. But it blooms through dry summers, and beekeepers prize the pale, mild honey it makes. Same plant, very different reputation.",
+		"wave_line": "A weed to ranchers, a honey plant to beekeepers.",
+	},
 	"yellowjacket": {
 		"title": "Yellowjacket",
 		"text": "Yellowjackets are wasps, not bees. They hunt insects, including honey bees, and late in summer they raid weak hives for honey and larvae.",

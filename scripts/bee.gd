@@ -99,6 +99,8 @@ func _worker(delta: float) -> void:
 			position.x += sin(flap * 0.2) * 0.4
 			if gather_left <= 0.0:
 				carrying = target_flower.take() * D.NECTAR_PER_TRIP if is_instance_valid(target_flower) else 0.0
+				if carrying > 0.0:
+					field.on_foraged(target_flower)
 				state = "to_hive"
 		"to_hive":
 			position = position.move_toward(hive.position, speed() * delta)

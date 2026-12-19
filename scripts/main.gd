@@ -835,6 +835,8 @@ func _on_field_event(kind: String, data: Dictionary) -> void:
 			toast("Varroa mites! Infested workers weaken. Use a mite check.", 3.5)
 		"nectar":
 			nectar_this_wave += data["amount"]
+		"foraged":
+			_unlock(data["kind"])
 
 
 func _unlock(id: String) -> void:
