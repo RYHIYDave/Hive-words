@@ -86,8 +86,9 @@ func _next() -> void:
 
 
 func _gui_input(ev: InputEvent) -> void:
-	var tapped: bool = (ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT) \
-		or (ev is InputEventScreenTouch and ev.pressed)
+	# Touches arrive as emulated mouse clicks (emulate_mouse_from_touch), so
+	# only mouse events count. Handling both made every tap register twice.
+	var tapped: bool = ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT
 	if not tapped:
 		return
 	accept_event()

@@ -696,8 +696,6 @@ func _unhandled_input(ev: InputEvent) -> void:
 	var pos := Vector2.INF
 	if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
 		pos = ev.position
-	elif ev is InputEventScreenTouch and ev.pressed:
-		pos = ev.position
 	if pos == Vector2.INF or overlay.visible:
 		return
 	var fp: Vector2 = pos - field.position

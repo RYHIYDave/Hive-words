@@ -50,10 +50,9 @@ func _hex_points(c: Vector2, r: float) -> PackedVector2Array:
 
 
 func _gui_input(ev: InputEvent) -> void:
+	# Touches arrive as emulated mouse clicks; don't also handle ScreenTouch.
 	var pos := Vector2.INF
 	if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
-		pos = ev.position
-	elif ev is InputEventScreenTouch and ev.pressed:
 		pos = ev.position
 	if pos == Vector2.INF:
 		return
