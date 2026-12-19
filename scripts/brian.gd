@@ -5,7 +5,7 @@ extends Control
 
 signal finished
 
-const PORTRAIT := 120.0
+const PORTRAIT := 138.0
 
 var queue: Array = []
 var label: RichTextLabel
@@ -14,10 +14,17 @@ var showing := false
 var mood := "grumpy"        # grumpy, pleased, alarmed
 var blink := 0.0
 var talk := 0.0
+# Optional illustrated portraits (res://art/brian_<mood>.png). When present
+# they replace the code-drawn face; otherwise the drawing is used.
+var portraits := {}
 
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
+	for m in ["grumpy", "pleased", "alarmed"]:
+		var path := "res://art/brian_%s.png" % m
+		if ResourceLoader.exists(path):
+			portraits[m] = load(path)
 	label = RichTextLabel.new()
 	label.bbcode_enabled = true
 	label.scroll_active = false
@@ -113,9 +120,14 @@ func _draw() -> void:
 	draw_style_box(sb, Rect2(Vector2(PORTRAIT * 0.55, 0), Vector2(size.x - PORTRAIT * 0.55, size.y)))
 	# Round badge behind his portrait
 	var bc := Vector2(PORTRAIT * 0.55, size.y * 0.5)
-	draw_circle(bc, 66, Color(0.45, 0.3, 0.12))
-	draw_circle(bc, 62, Color(0.62, 0.82, 0.95))
-	_draw_brian(bc + Vector2(0, 8))
+	draw_circle(bc, 77, Color(0.45, 0.3, 0.12))
+	draw_circle(bc, 73, Color(0.62, 0.82, 0.95))
+	var tex: Texture2D = portraits.get(mood, portraits.get("grumpy"))
+	if tex:
+		var r := 73.0
+		draw_texture_rect(tex, Rect2(bc - Vector2(r, r), Vector2(r, r) * 2.0), false)
+	else:
+		_draw_brian(bc + Vector2(0, 8))
 
 
 func _oval(center: Vector2, rx: float, ry: float, n: int = 28) -> PackedVector2Array:
