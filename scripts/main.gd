@@ -8,6 +8,9 @@ const PuzzleScript := preload("res://scripts/puzzle.gd")
 const FieldScript := preload("res://scripts/field.gd")
 const PanelScript := preload("res://scripts/letter_panel.gd")
 const SfxScript := preload("res://scripts/sfx.gd")
+const BrianScript := preload("res://scripts/brian.gd")
+const L := preload("res://scripts/brian_lines.gd")
+const SAVE_PATH := "user://hive_words.cfg"
 
 const W := 720.0
 const TOP_H := 80.0
@@ -23,6 +26,16 @@ const QUIPS := {
 	"unknown": ["Not a word, but a lovely sound.", "The bees have never heard of it.", "Bzzt. Not in our dictionary.", "Creative! Sadly, not a word."],
 	"used": ["Already used this wave. It comes back next wave.", "You spelled that one already this wave."],
 }
+const RULES := (
+	"[b]Spell words to grow your colony.[/b] Every word must use the [color=#c77800]center letter[/color] and be 3+ letters long.\n\n"
+	+ "3 letters: [b]honeycomb[/b] (more honey storage)\n"
+	+ "4 letters: [b]worker[/b] (forages flowers, makes honey, repairs)\n"
+	+ "5-6 letters: [b]soldier[/b] (stings one predator, then dies)\n"
+	+ "7+ letters: [b]Wax Cannon[/b] tower\n"
+	+ "Pangram (all 7 letters): [b]queen[/b]. Pair her with a drone (any word with a repeated letter) to swarm to a new hive.\n\n"
+	+ "Honey is your health [i]and[/i] your money. Lose every hive and the run is over. Survive 10 waves and the black bear to win.\n\n"
+	+ "Tap a hive to choose where new bees go. Words spelled during a wave count half."
+)
 const KIND_LABEL := {
 	"comb": "Honeycomb", "worker": "Worker bee", "soldier": "Soldier bee",
 	"tower": "Wax Cannon", "queen": "Queen",
@@ -49,6 +62,9 @@ var kills := 0
 var unlocked := {}            # field guide ids
 var guide_queue: Array = []   # new entries to show at the wave tally
 var wobble := 0.0
+var brian: Control
+var tips_seen := {}         # Brian lines already said (saved between visits)
+var build_words := 0
 
 # UI
 var ui: Control
@@ -81,18 +97,9 @@ func _ready() -> void:
 	sfx = SfxScript.new()
 	add_child(sfx)
 	_build_ui()
+	_load_tips()
 	new_run()
-	_show_overlay(
-		"Hive Words",
-		"[b]Spell words to grow your colony.[/b] Every word must use the [color=#c77800]center letter[/color] and be 3+ letters long.\n\n"
-		+ "3 letters: [b]honeycomb[/b] (more honey storage)\n"
-		+ "4 letters: [b]worker[/b] (forages flowers, makes honey, repairs)\n"
-		+ "5-6 letters: [b]soldier[/b] (stings one predator, then dies)\n"
-		+ "7+ letters: [b]Wax Cannon[/b] tower\n"
-		+ "Pangram (all 7 letters): [b]queen[/b]. Pair her with a drone (any word with a repeated letter) to swarm to a new hive.\n\n"
-		+ "Honey is your health [i]and[/i] your money. Lose every hive and the run is over. Survive 10 waves and the black bear to win.\n\n"
-		+ "Tap a hive to choose where new bees go. Words spelled during a wave count half.",
-		"Let's bee-gin", "close")
+	_greet()
 
 
 func _build_theme() -> void:
@@ -211,12 +218,16 @@ func _build_ui() -> void:
 	_button("Delete", Vector2(W - 184, py), Vector2(170, 100), _delete, 24)
 	_button("Enter", Vector2(W - 184, py + 116), Vector2(170, 100), _submit, 26)
 	go_button = _button("Release the wave", Vector2(110, 1280 - 78), Vector2(500, 66), _start_wave, 28)
-	mite_button = _button("Mite check (6 honey)", Vector2(170, FIELD_Y + FieldScript.SIZE.y - 70), Vector2(380, 58), _mite_check, 22)
+	mite_button = _button("Mite check (6 honey)", Vector2(170, FIELD_Y + 140), Vector2(380, 58), _mite_check, 22)
 	mite_button.visible = false
 	toast_label = _label("", Vector2(30, FIELD_Y + 40), Vector2(W - 60, 90), 24, HORIZONTAL_ALIGNMENT_CENTER)
 	toast_label.add_theme_color_override("font_color", Color.WHITE)
 	toast_label.add_theme_color_override("font_outline_color", Color(0.2, 0.1, 0))
 	toast_label.add_theme_constant_override("outline_size", 8)
+	brian = BrianScript.new()
+	brian.position = Vector2(10, FIELD_Y + FieldScript.SIZE.y - 186)
+	brian.size = Vector2(W - 20, 178)
+	ui.add_child(brian)
 	_build_overlay()
 
 
@@ -262,6 +273,12 @@ func _build_overlay() -> void:
 func _show_overlay(title: String, body: String, button: String, action: String) -> void:
 	overlay_title.text = title
 	overlay_body.text = body
+	# Long pages (the field guide) scroll inside a fixed-height box.
+	var long := body.length() > 900
+	overlay_body.fit_content = not long
+	overlay_body.scroll_active = long
+	overlay_body.custom_minimum_size = Vector2(W - 132, 820 if long else 0)
+	overlay_body.scroll_to_line(0)
 	overlay_button.text = button
 	overlay_action = action
 	overlay.size = Vector2(W - 80, 0)
@@ -275,10 +292,44 @@ func _on_overlay_button() -> void:
 	match overlay_action:
 		"next_wave":
 			_begin_build()
+			if wave_index == 1:
+				tip("wave_one_done", L.WAVE_ONE_DONE)
 		"restart":
 			new_run()
+			_greet()
 		_:
 			pass
+
+
+# --- Beekeeper Brian ---------------------------------------------------------------
+
+func _load_tips() -> void:
+	var cfg := ConfigFile.new()
+	if cfg.load(SAVE_PATH) == OK:
+		for id in cfg.get_value("brian", "seen", []):
+			tips_seen[id] = true
+
+
+func _save_tips() -> void:
+	var cfg := ConfigFile.new()
+	cfg.load(SAVE_PATH)
+	cfg.set_value("brian", "seen", tips_seen.keys())
+	cfg.save(SAVE_PATH)
+
+
+## Brian says `lines` the first time `id` comes up (ever, on this device).
+func tip(id: String, lines: Array, interrupt := false) -> bool:
+	if tips_seen.has(id):
+		return false
+	tips_seen[id] = true
+	_save_tips()
+	brian.say(lines, interrupt)
+	return true
+
+
+func _greet() -> void:
+	if not tip("intro", L.INTRO, true):
+		brian.say([L.RETURNING[rng.randi_range(0, L.RETURNING.size() - 1)]], true)
 
 
 # --- Run flow ---------------------------------------------------------------------
@@ -302,6 +353,7 @@ func new_run() -> void:
 	kills = 0
 	unlocked = {}
 	guide_queue = []
+	build_words = 0
 	_reset_wave_stats()
 	result_label.text = "This hive has %d words to find. They come back every wave." % puzzle.words.size()
 	_refresh()
@@ -363,6 +415,8 @@ func _wave_cleared() -> void:
 		sfx.play("win")
 		var score := _score()
 		body += "\n\n[b]Final score: %d[/b] (honey saved + 10 per word + 50 per wave)" % score
+		body += "\n\n[i]Brian: %s[/i]" % L.WIN[0]
+		brian.clear()
 		_show_overlay("You beat the black bear!", body, "Play again", "restart")
 		phase = "over"
 		return
@@ -412,6 +466,8 @@ func _game_over() -> void:
 	var body := "Every hive has fallen. The meadow critters are very full.\n\n"
 	body += "You reached wave %d and found %d words.\n[b]Score: %d[/b]\n\n" % [wave_index + 1, words_total, words_total * 10 + wave_index * 50]
 	body += "Tip: soldiers (5-6 letter words) stop thieves, and comb (3-letter words) stores the honey you need for re-hatching."
+	body += "\n\n[i]Brian: %s[/i]" % L.LOSE[0]
+	brian.clear()
 	_show_overlay("The hive has fallen", body, "Try again", "restart")
 
 
@@ -481,12 +537,15 @@ func _submit() -> void:
 	if not r["ok"]:
 		var opts: Array = QUIPS[r["reason"]]
 		result_label.text = "%s: %s" % [w, opts[rng.randi_range(0, opts.size() - 1)]]
+		tip("first_invalid", L.FIRST_INVALID)
 		wobble = 0.4
 		sfx.play("bad")
 		_refresh_word()
 		return
 	words_total += 1
 	words_this_wave += 1
+	if phase == "build":
+		build_words += 1
 	var pangram := puzzle.is_pangram(w)
 	var kind := PuzzleScript.kind_for(w, pangram)
 	var msg := ""
@@ -506,6 +565,8 @@ func _submit() -> void:
 		msg += "  +1 drone (repeated letter)"
 		_try_mate()
 	result_label.text = msg
+	if build_words >= 3 and wave_index == 0 and phase == "build":
+		tip("release", [L.RELEASE_PROMPT])
 	_refresh_word()
 	_refresh()
 
@@ -517,6 +578,7 @@ func _build(kind: String, w: String) -> String:
 		return w
 	var label := "%s (%d): " % [w, w.length()]
 	sfx.play(kind)
+	tip("kind_" + kind, [L.FIRST_KIND[kind]])
 	match kind:
 		"comb":
 			if h.comb >= D.MAX_COMB:
@@ -570,6 +632,7 @@ func _try_mate() -> String:
 	queens -= 1
 	drones -= 1
 	field.swarm_ready = true
+	tip("swarm", [L.SWARM_READY])
 	toast("The queen has mated! Tap a glowing slot to swarm.", 3.0)
 	return "Queen mated. Tap a glowing slot to swarm."
 
@@ -660,6 +723,8 @@ func _on_field_event(kind: String, data: Dictionary) -> void:
 			_wave_cleared()
 		"hive_destroyed":
 			toast("A hive has fallen!", 2.0)
+			if data["left"] > 0:
+				tip("hive_fallen", [L.HIVE_FALLEN])
 			if data["left"] == 0:
 				_game_over()
 		"bee_died":
@@ -673,11 +738,16 @@ func _on_field_event(kind: String, data: Dictionary) -> void:
 			if data["boss"]:
 				toast("The bear lumbers off, stung and sticky.", 2.5)
 		"enemy_spawned":
+			if L.FIRST_ENEMY.has(data["kind"]):
+				tip("enemy_" + data["kind"], [L.FIRST_ENEMY[data["kind"]]], data["boss"])
 			if data["boss"]:
 				_unlock("bear")
 		"enemy_escaped":
 			honey_stolen += data["loot"]
+		"honey_stolen":
+			tip("first_steal", [L.FIRST_STEAL])
 		"varroa_arrived":
+			tip("varroa", L.VARROA, true)
 			_unlock("varroa")
 			toast("Varroa mites! Infested workers weaken. Use a mite check.", 3.5)
 		"nectar":
@@ -699,7 +769,7 @@ func toast(t: String, secs: float) -> void:
 func _open_guide() -> void:
 	if phase == "wave":
 		get_tree().paused = false
-	var body := ""
+	var body := "[b]How to play[/b]\n" + RULES + "\n\n"
 	var count := 0
 	for id in D.GUIDE.keys():
 		if unlocked.has(id):
@@ -757,6 +827,11 @@ func _process(delta: float) -> void:
 		result_label.position.x = 16 + sin(wobble * 60.0) * 10.0 * (wobble / 0.4)
 	if phase == "wave":
 		mite_button.visible = field.mite_count() > 0
+		var cap := 0.0
+		for h in field.alive_hives():
+			cap += h.cap()
+		if cap > 0.0 and field.total_honey() < cap * 0.2:
+			tip("low_honey", [L.LOW_HONEY])
 		var b: Node2D = field.boss()
 		boss_bar.visible = b != null
 		if b:
