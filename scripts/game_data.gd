@@ -184,6 +184,11 @@ const GUIDE := {
 		"text": "A new queen flies out to mate with drones, the male bees, which do no other work. She mates with a dozen or more on one flight and stores their sperm for life, so a poorly mated queen lays poorly forever. Colonies multiply by swarming: the old queen leaves with thousands of workers to find a new home.",
 		"wave_line": "Swarming is how a colony becomes two colonies.",
 	},
+	"swarm": {
+		"title": "Royal jelly and queen cells",
+		"text": "Any fertilized egg can become a queen. Nurse bees build a big, peanut-shaped cell hanging off the comb and flood the larva with royal jelly, a rich food from glands in their heads. Fed only that, she grows into a queen in about 16 days instead of a worker in 21. Beekeepers watch for capped queen cells: it means the colony is about to swarm, so they split the hive first.",
+		"wave_line": "A larva fed only royal jelly becomes a queen.",
+	},
 	"langstroth": {
 		"title": "The Langstroth hive",
 		"text": "Most beekeepers use boxes with removable wooden frames, a design Lorenzo Langstroth patented in 1852. He noticed bees leave a gap of about a centimetre (\"bee space\") between combs, so frames spaced just right can be lifted out without tearing comb. Deep boxes at the bottom hold the brood nest. Shorter honey supers go on top, above a queen excluder whose gaps let workers through but not the bigger queen.",

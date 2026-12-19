@@ -160,6 +160,8 @@ func build(h: Node2D, info: Dictionary) -> void:
 				local = honey_fill
 			var face := _face_for(bi, fi, local)
 			var node := _frame(Vector3(x, y, 0), bh, face, f["use"])
+			if f.has("qcell"):
+				_queen_cell(node, f["qcell"] == "capped")
 			frames.append({"node": node, "box": bi, "frame": fi, "home": node.transform, "h": bh, "face": face})
 		y += bh + GAP
 	_top_bees(y)
@@ -243,6 +245,24 @@ func _frame(pos: Vector3, h: float, face: String, use: String) -> Node3D:
 	tack.position = Vector3(0, fh + 0.015, L / 2 - 0.02)
 	n.add_child(tack)
 	return n
+
+
+## A queen cell: a big peanut-shaped wax cell hanging off the bottom of the
+## comb on both faces. Open ones glisten with royal jelly; capped ones darken.
+func _queen_cell(n: Node3D, capped: bool) -> void:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = Color(0.72, 0.5, 0.25) if capped else Color(0.95, 0.85, 0.6)
+	m.roughness = 0.8 if capped else 0.3
+	for side in [-1.0, 1.0]:
+		var c := MeshInstance3D.new()
+		var cm := CapsuleMesh.new()
+		cm.radius = 0.028
+		cm.height = 0.11
+		c.mesh = cm
+		c.material_override = m
+		c.position = Vector3(side * (FRAME_T / 2 + 0.03), 0.12, 0.05)
+		c.rotation.z = side * 0.25
+		n.add_child(c)
 
 
 ## Bees crawling on the top bars: a crowded hive boils over the frames.

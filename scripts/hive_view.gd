@@ -123,6 +123,8 @@ func refresh() -> void:
 		var deep: bool = hive.boxes[held.x]["type"] == "deep"
 		use_button.disabled = not deep
 		use_button.text = ("Make it a honey frame" if f["use"] == "brood" else "Make it a brood frame") if deep else "Supers: honey only"
+		if f.has("qcell"):
+			use_button.text = "Split with this queen" if f["qcell"] == "capped" else "Queen cell: wait"
 	queue_redraw()
 
 
@@ -166,6 +168,9 @@ func _describe(bi: int, fi: int) -> String:
 			t = "UNCAPPED NECTAR: shiny, wet cells. Bees fan it with their wings until it thickens into honey, then cap it."
 		_:
 			t = "Drawn comb, empty. Waiting for nectar."
+	if f.has("qcell"):
+		t = ("A capped QUEEN CELL hangs off the bottom, shaped like a peanut. A new queen is pupating inside. Split now, or tomorrow the colony swarms. " if f["qcell"] == "capped"
+			else "A QUEEN CELL hangs off the bottom, open and full of royal jelly. The bees cap it overnight. ") + t
 	if model.inspected_has_queen():
 		t = "There's the queen! Long body, slow walk. She's laying at %d%%. " % int(round(hive.laying * 100)) + t
 	return where + ": " + t

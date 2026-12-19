@@ -93,11 +93,62 @@ func take_frames(use: String, n: int) -> int:
 			if taken >= n:
 				return taken
 			var f: Dictionary = frames[fi]
-			if f["drawn"] and f["use"] == use:
+			if f["drawn"] and f["use"] == use and not f.has("qcell"):
 				f["drawn"] = false
 				taken += 1
 	honey = minf(honey, cap())
 	return taken
+
+
+## Queen cells. A pangram puts royal jelly in a cell on a brood frame
+## ("jelly"); by the next dawn the bees have capped it ("capped") and it can
+## go into a split. Left another day, the colony swarms instead.
+## Returns the frame used, or [] if there's no drawn brood frame for it.
+func start_queen_cell() -> Array:
+	for bi in boxes.size():
+		if boxes[bi]["type"] != "deep":
+			continue
+		var frames: Array = boxes[bi]["frames"]
+		for fi in _centre_out(frames.size()):
+			var f: Dictionary = frames[fi]
+			if f["drawn"] and f["use"] == "brood" and not f.has("qcell"):
+				f["qcell"] = "jelly"
+				return [bi, fi]
+	return []
+
+
+## [box, frame, state] for each queen cell in the hive.
+func queen_cells() -> Array:
+	var out: Array = []
+	for bi in boxes.size():
+		for fi in boxes[bi]["frames"].size():
+			var f: Dictionary = boxes[bi]["frames"][fi]
+			if f.has("qcell"):
+				out.append([bi, fi, f["qcell"]])
+	return out
+
+
+## Overnight: jelly cells get capped, and capped cells left a whole day
+## make the colony swarm. Returns "capped", "swarm" or "".
+func age_queen_cells() -> String:
+	var what := ""
+	for c in queen_cells():
+		var f: Dictionary = boxes[c[0]]["frames"][c[1]]
+		if c[2] == "jelly":
+			f["qcell"] = "capped"
+			what = "capped" if what == "" else what
+		elif c[2] == "capped":
+			f.erase("qcell")
+			what = "swarm"
+	return what
+
+
+## Lifts one frame out (for a split), queen cell and all.
+func take_frame(bi: int, fi: int) -> void:
+	var f: Dictionary = boxes[bi]["frames"][fi]
+	f["drawn"] = false
+	f.erase("qcell")
+	honey = minf(honey, cap())
 
 
 ## A split's new hive: one deep holding the frames that were moved in,
@@ -219,6 +270,33 @@ func _process(delta: float) -> void:
 	queue_redraw()
 
 
+## Little bubbles over the hive that say "open me, something's going on".
+func cues() -> Array:
+	var out: Array = []
+	for c in queen_cells():
+		if c[2] == "capped":
+			out.append("queen")
+			break
+	return out
+
+
+func _draw_cues(at: Vector2) -> void:
+	var list := cues()
+	var x0 := at.x - (list.size() - 1) * 22.0
+	for i in list.size():
+		var c := Vector2(x0 + i * 44.0, at.y + sin(bob * 3.0 + i) * 3.0)
+		draw_circle(c + Vector2(0, 2), 19.0, Color(0, 0, 0, 0.3))
+		draw_circle(c, 19.0, Color(1, 0.97, 0.85))
+		draw_arc(c, 19.0, 0, TAU, 24, Color(0.72, 0.45, 0.08), 2.5)
+		draw_colored_polygon(PackedVector2Array([c + Vector2(-6, 19), c + Vector2(6, 19), c + Vector2(0, 26)]), Color(1, 0.97, 0.85))
+		match list[i]:
+			"queen":
+				var gold := Color(1, 0.78, 0.15)
+				draw_colored_polygon(PackedVector2Array([c + Vector2(-11, 7), c + Vector2(-12, -7), c + Vector2(-5, 0),
+					c + Vector2(0, -10), c + Vector2(5, 0), c + Vector2(12, -7), c + Vector2(11, 7)]), gold)
+				draw_rect(Rect2(c + Vector2(-11, 5), Vector2(22, 4)), Color(0.8, 0.5, 0.05))
+
+
 ## Heights of the stacked boxes, bottom first: tall deeps, short supers.
 func box_heights() -> Array:
 	var out: Array = []
@@ -271,6 +349,7 @@ func _draw() -> void:
 		_draw_part(t, p, c)
 		p.y -= HIVE_ART[t]["h"]
 	_draw_part("lid", p, tint)
+	_draw_cues(p + Vector2(0, -40))
 	# Honey bar (gold) and structure bar (green) under the hive.
 	var bw := 76.0
 	draw_rect(Rect2(-bw / 2, 46, bw, 7), Color(0, 0, 0, 0.45))

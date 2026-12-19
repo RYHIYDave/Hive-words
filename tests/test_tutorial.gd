@@ -44,5 +44,17 @@ func _init() -> void:
 	expect(main.tut_step == "", "closing the hive ends the walkthrough")
 	expect(not main.field.hold_spawns, "attackers come once it's done")
 	expect(main.tips_seen.has("tutorial"), "walkthrough remembered")
+	# Queen cell -> split: open the hive, tap the capped-cell frame, pick a stand.
+	var h: Node2D = main.field.hives[0]
+	var at: Array = h.start_queen_cell()
+	h.age_queen_cells()
+	var hives_before: int = main.field.alive_hives().size()
+	main._open_hive()
+	main._on_frame_tapped(at[0], at[1])
+	expect(main.field.swarm_ready, "tapping a capped queen cell readies a split")
+	expect(not main.hive_view.visible, "the hive closes so you can pick a stand")
+	main._place_swarm(main.field.empty_slots()[0])
+	expect(main.field.alive_hives().size() == hives_before + 1, "the split makes a new hive")
+	expect(h.queen_cells().is_empty(), "the queen-cell frame moved to the new hive")
 	print("%d failures" % fails)
 	quit(1 if fails > 0 else 0)
