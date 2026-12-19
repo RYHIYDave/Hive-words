@@ -1,0 +1,19 @@
+# Extra words kept out of an all-ages game, on top of blocklist-en.json.
+booze
+bong
+crap
+damn
+darn
+dope
+drug
+hell
+kill
+killer
+nazi
+pee
+poop
+porn
+rape
+slut
+weed
+whore
