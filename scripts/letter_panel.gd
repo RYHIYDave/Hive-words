@@ -9,6 +9,7 @@ const GAP := 6.0
 
 var center_letter := "A"
 var outer_letters: Array[String] = []
+const PRESS := 0.28       # seconds of press animation
 var pressed_index := -1
 var press_time := 0.0
 var font: Font
@@ -60,7 +61,7 @@ func _gui_input(ev: InputEvent) -> void:
 	for i in centers.size():
 		if pos.distance_to(centers[i]) < R * 0.95:
 			pressed_index = i
-			press_time = 0.12
+			press_time = PRESS
 			letter_pressed.emit(_letter_at(i))
 			accept_event()
 			queue_redraw()
@@ -79,8 +80,19 @@ func _draw() -> void:
 	var centers := _hex_centers()
 	for i in centers.size():
 		var c: Vector2 = centers[i]
-		var r := R * (0.9 if i == pressed_index else 1.0)
+		var r := R
 		var fill := Color(0.98, 0.66, 0.12) if i == 0 else Color(1, 0.95, 0.82)
+		var k := 0.0   # 1 right at the tap, down to 0
+		if i == pressed_index:
+			k = clampf(press_time / PRESS, 0.0, 1.0)
+			# Squash in, then spring back a little past full size.
+			var t := 1.0 - k
+			r = R * (1.0 - 0.14 * sin(minf(t * 2.2, 1.0) * PI) + 0.05 * sin(t * PI) * t)
+			fill = fill.lerp(Color(1, 1, 0.85), k * 0.8)
+			# A ripple ring spreading out from the hex.
+			var ring := _hex_points(c, R * (1.0 + 0.35 * t))
+			ring.append(ring[0])
+			draw_polyline(ring, Color(1, 0.8, 0.2, k * 0.9), 5.0, true)
 		var edge := Color(0.72, 0.42, 0.05) if i == 0 else Color(0.85, 0.7, 0.4)
 		var pts := _hex_points(c, r)
 		draw_colored_polygon(pts, fill)

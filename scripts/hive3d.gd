@@ -139,8 +139,6 @@ func build(h: Node2D, info: Dictionary) -> void:
 	if not brood_spots.is_empty():
 		queen_frame = brood_spots[randi() % brood_spots.size()]
 	var honey_fill := clampf(hive.honey / maxf(hive.cap(), 1.0), 0.0, 1.0)
-	var honey_frames: int = hive.drawn_frames("honey")
-	var honey_k := 0
 	var y := 0.0
 	for bi in hive.boxes.size():
 		var box: Dictionary = hive.boxes[bi]
@@ -150,15 +148,16 @@ func build(h: Node2D, info: Dictionary) -> void:
 			_excluder(y - GAP * 0.5)
 		_box(y, bh, deep)
 		box_spans.append({"bi": bi, "y": y, "h": bh})
-		_label(Vector3(-W * 0.25, y + bh + 0.07, L / 2 + 0.02), "Deep (brood box)" if deep else "Honey super")
+		_label(Vector3(0, y + bh + 0.07, L / 2 + 0.02), "Deep (brood box)" if deep else "Honey super")
 		var inner := W - 2.0 * WALL
 		for fi in box["frames"].size():
 			var f: Dictionary = box["frames"][fi]
 			var x: float = -W / 2 + WALL + (fi + 0.5) * inner / box["frames"].size()
 			var local := 0.0
 			if f["drawn"] and f["use"] == "honey":
-				local = clampf(honey_fill * honey_frames - honey_k, 0.0, 1.0)
-				honey_k += 1
+				# Bees spread incoming nectar across every honey frame, so
+				# each one shows how full the hive is.
+				local = honey_fill
 			var face := _face_for(bi, fi, local)
 			var node := _frame(Vector3(x, y, 0), bh, face, f["use"])
 			frames.append({"node": node, "box": bi, "frame": fi, "home": node.transform, "h": bh, "face": face})
@@ -500,9 +499,9 @@ func _face_for(bi: int, fi: int, fill: float) -> String:
 		return "foundation"
 	if f["use"] == "brood" and hive.boxes[bi]["type"] == "deep":
 		return "brood_young" if hive.laying < 0.75 else "brood"
-	if fill >= 0.6:
+	if fill >= 0.55:
 		return "honey_capped"
-	if fill >= 0.15:
+	if fill >= 0.03:
 		return "nectar"
 	return "comb"
 
