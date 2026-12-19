@@ -1,0 +1,64 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+env:
+  GODOT_VERSION: "4.8-stable"
+
+jobs:
+  test-and-export:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Cache Godot
+        id: cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/godot
+            ~/.local/share/godot/export_templates
+          key: godot-${{ env.GODOT_VERSION }}-web
+
+      - name: Install Godot and web export templates
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p ~/godot && cd ~/godot
+          base=https://github.com/godotengine/godot/releases/download/$GODOT_VERSION
+          curl -sSLo g.zip "$base/Godot_v${GODOT_VERSION}_linux.x86_64.zip"
+          unzip -q g.zip && rm g.zip
+          mv Godot_v${GODOT_VERSION}_linux.x86_64 godot
+          curl -sSLo tpl.tpz "$base/Godot_v${GODOT_VERSION}_export_templates.tpz"
+          dir=~/.local/share/godot/export_templates/${GODOT_VERSION/-/.}
+          mkdir -p "$dir"
+          unzip -qj tpl.tpz 'templates/web_nothreads_*' 'templates/version.txt' -d "$dir"
+          rm tpl.tpz
+
+      - name: Import project
+        run: ~/godot/godot --headless --path . --import
+
+      - name: Unit tests
+        run: |
+          ~/godot/godot --headless --path . -s tests/test_puzzle.gd 2>&1 | tee unit.log
+          test "${PIPESTATUS[0]}" -eq 0
+          ! grep -E "SCRIPT ERROR" unit.log
+
+      - name: Smoke test (plays a full run)
+        run: |
+          SMOKE_WORDS=8 timeout 600 ~/godot/godot --headless --path . -s tests/smoke_test.gd 2>&1 | tee smoke.log
+          test "${PIPESTATUS[0]}" -eq 0
+          ! grep -E "SCRIPT ERROR|ERROR:" smoke.log
+
+      - name: Export web build
+        run: |
+          mkdir -p build/web && touch build/.gdignore
+          ~/godot/godot --headless --path . --export-release Web build/web/index.html
+          python3 tools/web_artifact.py build/web build/artifact
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hive-words-web
+          path: build/web
