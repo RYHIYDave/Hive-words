@@ -30,6 +30,14 @@ const FIRST_KIND := {
 
 const RELEASE_PROMPT := ["Every bee you raise eats honey. Can't make more by starin' at 'em. When you're done, hit [b]Start the day[/b] and let the foragers fly. Start early and I'll throw in a few bucks. Keep spellin' all day, too.", "grumpy"]
 
+# First-morning walkthrough. %s is a word from today's letters.
+const TUT_SPELL := "Start down there with the letters. Tap 'em to spell a word, three letters or more, and it has to use the [b]gold one in the middle[/b]. Try [b]%s[/b], then hit [b]Enter[/b]."
+const TUT_SOLDIER := "See that? Three letters drew a frame of [b]wax comb[/b] in the hive. Comb holds honey. Now four letters makes a [b]soldier[/b] to guard it. Try [b]%s[/b]."
+const TUT_HIVE := "The card by your hive counts your honey and bees. Five letters make workers, six make nurses. Now tap [b]Open hive[/b] up top and have a look inside."
+const TUT_INHIVE := "Tap a box to pull out a frame. Brown tacks are brood, gold tacks are honey. Close the hive when you've had your look."
+const TUT_START := "Every word costs honey, and honey only comes in once the bees fly. Hit [b]Start the day[/b] down there. Then keep spellin' all day."
+const TUT_DAY := "See a red [b]![/b] at the edge? Trouble's comin' from there. Soldiers handle it, you keep spellin'. Seven letters plants a flower. That's the whole job. Go on."
+
 const COMBO := ["Quick words in a row make a [b]combo[/b]. Bees love a hustler. Every combo word gives honey back.", "pleased"]
 
 const PLANTED := ["Good spot. Bees fly up to three miles for nectar, but they'd rather not. Can't blame 'em.", "pleased"]

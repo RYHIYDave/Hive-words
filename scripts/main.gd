@@ -13,6 +13,7 @@ const HiveViewScript := preload("res://scripts/hive_view.gd")
 const ShopViewScript := preload("res://scripts/shop_view.gd")
 const WordsViewScript := preload("res://scripts/words_view.gd")
 const L := preload("res://scripts/brian_lines.gd")
+const PointerScript := preload("res://scripts/pointer.gd")
 const SAVE_PATH := "user://hive_words.cfg"
 
 const W := 720.0
@@ -115,6 +116,9 @@ var best_combo_today := 0
 var goal_label: Label
 var overlay_alt: Button
 var flash_rect: ColorRect
+# First-run walkthrough: "" when off, else spell, soldier, hive, inhive, start, day.
+var tut_step := ""
+var pointer: Control
 var hive_view: Control
 
 
@@ -347,6 +351,8 @@ func _build_overlay() -> void:
 	ui.add_child(overlay)
 	overlay.visible = false
 	ui.add_child(flash_rect)
+	pointer = PointerScript.new()
+	ui.add_child(pointer)
 
 
 func _show_overlay(title: String, body: String, button: String, action: String) -> void:
@@ -421,6 +427,9 @@ func _save_tips() -> void:
 func tip(id: String, lines: Array, interrupt := false) -> bool:
 	if tips_seen.has(id):
 		return false
+	# Brian sticks to the walkthrough until it's done; other tips wait.
+	if tut_step != "" and not interrupt:
+		return false
 	tips_seen[id] = true
 	_save_tips()
 	brian.say(lines, interrupt)
@@ -428,8 +437,82 @@ func tip(id: String, lines: Array, interrupt := false) -> bool:
 
 
 func _greet() -> void:
+	if not tips_seen.has("tutorial"):
+		var lines: Array = []
+		if not tips_seen.has("intro"):
+			tips_seen["intro"] = true
+			lines = L.INTRO.slice(0, 2)
+		_tutorial("spell", lines)
+		return
 	if not tip("intro", L.INTRO, true):
 		brian.say([L.RETURNING[rng.randi_range(0, L.RETURNING.size() - 1)]], true)
+
+
+# --- Walkthrough ------------------------------------------------------------------
+
+## Brian walks a new player through the first morning, one step at a time,
+## pointing at what to tap.
+func _tutorial(step: String, before: Array = []) -> void:
+	tut_step = step
+	var lines: Array = before.duplicate()
+	var panel_rect := Rect2(W / 2 - 60, FIELD_Y + FieldScript.SIZE.y + 134 + 105, 120, 120)
+	match step:
+		"spell":
+			lines.append([L.TUT_SPELL % _example(3), "grumpy"])
+			pointer.point_at(panel_rect, false)
+		"soldier":
+			lines.append([L.TUT_SOLDIER % _example(4), "pleased"])
+			pointer.point_at(panel_rect, false)
+		"hive":
+			lines.append([L.TUT_HIVE, "grumpy"])
+			pointer.point_at(Rect2(open_button.position, open_button.size))
+		"inhive":
+			lines.append([L.TUT_INHIVE, "grumpy"])
+			pointer.point_at(Rect2())
+		"start":
+			lines.append([L.TUT_START, "grumpy"])
+			pointer.point_at(Rect2(go_button.position, go_button.size))
+		"day":
+			lines.append([L.TUT_DAY, "alarmed"])
+			pointer.point_at(Rect2())
+		_:
+			pointer.point_at(Rect2())
+	brian.say(lines, true)
+
+
+## Moves the walkthrough on when the player does what Brian asked.
+func _tut_event(ev: String) -> void:
+	if tut_step == "":
+		return
+	match [tut_step, ev]:
+		["spell", "word"]:
+			_tutorial("soldier")
+		["soldier", "word"]:
+			_tutorial("hive")
+		["hive", "open"]:
+			_tutorial("inhive")
+		["inhive", "close"]:
+			_tutorial("start")
+		["start", "day"], ["hive", "day"], ["inhive", "day"], ["spell", "day"], ["soldier", "day"]:
+			_tutorial("day")
+			tut_step = ""
+			for id in ["tutorial", "kind_comb", "kind_soldier", "release", "dawn_timer"]:
+				tips_seen[id] = true
+			_save_tips()
+
+
+## A word from today's letters of about n letters, for Brian to suggest.
+func _example(n: int) -> String:
+	var best := ""
+	for w in puzzle.remaining_words():
+		var ws := String(w)
+		if puzzle.is_pangram(ws):
+			continue
+		if best == "" or absi(ws.length() - n) < absi(best.length() - n):
+			best = ws
+		if ws.length() == n:
+			break
+	return best
 
 
 # --- Run flow ---------------------------------------------------------------------
@@ -626,6 +709,7 @@ func _start_wave() -> void:
 		cash += early
 		field.float_text(Vector2(W / 2, 120), "Early start +$%d" % early, HONEY, 26)
 	dawn_left = 0.0
+	_tut_event("day")
 	sfx.play("wave")
 	_set_light(Color.WHITE)
 	var wave: Dictionary = D.WAVES[wave_index]
@@ -858,6 +942,7 @@ func _submit() -> void:
 		msg += "  +1 drone (repeated letter)"
 		_try_mate()
 	result_label.text = msg
+	_tut_event("word")
 	if build_words >= 3 and wave_index == 0 and phase == "build":
 		tip("release", [L.RELEASE_PROMPT])
 	_refresh_word()
@@ -1070,7 +1155,10 @@ func _open_hive() -> void:
 	brian.position.y = 770.0
 	sfx.play("tap")
 	_unlock("langstroth")
-	tip("hive_open", L.HIVE_OPEN, true)
+	if tut_step == "hive":
+		_tut_event("open")
+	else:
+		tip("hive_open", L.HIVE_OPEN, true)
 	_refresh()
 
 
@@ -1078,6 +1166,7 @@ func _close_hive() -> void:
 	hive_view.visible = false
 	brian.position.y = FIELD_Y + FieldScript.SIZE.y - 186
 	_refresh()
+	_tut_event("close")
 
 
 func _on_frame_tapped(bi: int, fi: int) -> void:
@@ -1455,7 +1544,7 @@ func _process(delta: float) -> void:
 	if wobble > 0.0:
 		wobble = maxf(wobble - delta, 0.0)
 		result_label.position.x = 16 + sin(wobble * 60.0) * 10.0 * (wobble / 0.4)
-	if phase == "build" and not overlay.visible and not brian.visible:
+	if phase == "build" and not overlay.visible and not brian.visible and tut_step == "":
 		dawn_left -= delta
 		if dawn_left <= 0.0:
 			dawn_left = 0.0
