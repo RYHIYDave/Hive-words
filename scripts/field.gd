@@ -88,6 +88,7 @@ func set_map(id: String) -> void:
 	if ResourceLoader.exists(m["bg"]):
 		meadow_tex = load(m["bg"])
 	var kinds: Array = m["flowers"]
+	plant_kinds = kinds   # flowers the player plants are this map's plants too
 	for i in flowers.size():
 		flowers[i].kind = kinds[i % kinds.size()]
 		flowers[i].nectar = flowers[i].MAX_NECTAR

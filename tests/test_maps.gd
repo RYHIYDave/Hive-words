@@ -40,6 +40,7 @@ func _init() -> void:
 		f.set_map(m["id"])
 		expect(f.map_id == m["id"], "set_map(%s)" % m["id"])
 		expect(f.meadow_tex != null, "%s: ground texture loaded" % m["id"])
+		expect(f.plant_kinds == m["flowers"], "%s: planted flowers use the map's plants" % m["id"])
 		for i in f.flowers.size():
 			expect(f.flowers[i].kind == m["flowers"][i % m["flowers"].size()], "%s: flower %d kind" % [m["id"], i])
 	f.free()
