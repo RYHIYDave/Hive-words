@@ -15,7 +15,7 @@ signal closed
 const D := preload("res://scripts/game_data.gd")
 const Hive3DScript := preload("res://scripts/hive3d.gd")
 
-const PANEL := Rect2(20, 100, 680, 1080)
+const PANEL := Rect2(20, 92, 680, 1074)
 const VIEW := Rect2(30, 236, 660, 500)
 # Big frame tabs under the 3D hive: one row per box (top box on top), one tab
 # per frame. Slide a finger along them and let go to pull that frame.
@@ -63,7 +63,7 @@ func _ready() -> void:
 	viewport.add_child(model)
 	model.frame_picked.connect(_on_picked)
 	model.frame_returned.connect(_on_returned)
-	note = _label(Vector2(PANEL.position.x + 24, TABS.end.y + 2), Vector2(PANEL.size.x - 48, 124), 15, Color(0.55, 0.28, 0.02))
+	note = _label(Vector2(PANEL.position.x + 24, TABS.end.y + 2), Vector2(PANEL.size.x - 48, 108), 15, Color(0.55, 0.28, 0.02))
 	var by := PANEL.end.y - 170
 	deep_button = _button(Vector2(44, by), Vector2(306, 70), func(): add_box.emit("deep"))
 	super_button = _button(Vector2(370, by), Vector2(306, 70), func(): add_box.emit("super"))

@@ -1328,6 +1328,8 @@ func _debug_boxes() -> void:
 			h.draw_next_frame()
 		h.nurses = 2
 		h.honey = h.cap() * 0.7
+	if typeof(q) == TYPE_STRING and "calm" in q:
+		field.hold_spawns = true   # no critters, for screenshots
 	if typeof(q) == TYPE_STRING and "qcell" in q:
 		# A capped queen cell, ready to split.
 		field.hives[0].start_queen_cell()
@@ -1351,8 +1353,9 @@ func _open_hive() -> void:
 	hive_view.open(h, "Hive %d" % (h.slot_index + 1), {
 		"workers": field.bees_of(h, "worker"), "soldiers": field.bees_of(h, "soldier"),
 		"nurses": h.nurses, "drones": drones})
-	# Brian talks over the top of the 3D view while the hive is open.
-	brian.position.y = 240.0
+	# Brian shrinks to a strip under the hive panel so he never covers it.
+	brian.set_compact(true)
+	brian.position.y = 1280.0 - 107.0
 	sfx.play("tap")
 	_unlock("langstroth")
 	if tut_step == "hive":
@@ -1364,6 +1367,7 @@ func _open_hive() -> void:
 
 func _close_hive() -> void:
 	hive_view.visible = false
+	brian.set_compact(false)
 	brian.position.y = FIELD_Y + FieldScript.SIZE.y - 186
 	_refresh()
 	_tut_event("close")
