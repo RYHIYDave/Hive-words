@@ -41,3 +41,82 @@ static func ground_ellipse(ci: CanvasItem, c: Vector2, r: float, col: Color, rin
 	else:
 		ci.draw_circle(Vector2.ZERO, r, col)
 	ci.draw_set_transform(Vector2.ZERO, 0, Vector2.ONE)
+
+
+## Point on a box's front-left face: u runs left corner -> front corner,
+## v runs bottom -> top (both 0..1).
+static func left_pt(base: Vector2, w: float, h: float, u: float, v: float) -> Vector2:
+	return base + Vector2(-w / 2.0, 0) + u * Vector2(w / 2.0, w / 4.0) + Vector2(0, -h * v)
+
+
+## Point on a box's front-right face: u runs front corner -> right corner.
+static func right_pt(base: Vector2, w: float, h: float, u: float, v: float) -> Vector2:
+	return base + Vector2(0, w / 4.0) + u * Vector2(w / 2.0, -w / 4.0) + Vector2(0, -h * v)
+
+
+## A quad on a face, from (u0, v0) to (u1, v1).
+static func face_quad(ci: CanvasItem, right: bool, base: Vector2, w: float, h: float, u0: float, v0: float, u1: float, v1: float, col: Color) -> void:
+	var f := right_pt if right else left_pt
+	ci.draw_colored_polygon(PackedVector2Array([f.call(base, w, h, u0, v0), f.call(base, w, h, u1, v0), f.call(base, w, h, u1, v1), f.call(base, w, h, u0, v1)]), col)
+
+
+## Wooden box: plank grain, corner joints and a highlighted top edge.
+static func wood_box(ci: CanvasItem, base: Vector2, w: float, h: float, col: Color, seed: int) -> Vector2:
+	var top := box(ci, base, w, h, col)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed
+	for right in [false, true]:
+		var f := right_pt if right else left_pt
+		var grain := (col.darkened(0.4) if right else col.darkened(0.3))
+		grain.a = 0.35
+		# Grain: long slightly wavy lines along the planks.
+		for i in int(h / 4.0):
+			var v := (i + 0.5 + rng.randf_range(-0.2, 0.2)) / (h / 4.0)
+			var pts := PackedVector2Array()
+			var u0 := rng.randf_range(0.0, 0.3)
+			var u1 := rng.randf_range(0.6, 1.0)
+			for k in 6:
+				var u := lerpf(u0, u1, k / 5.0)
+				pts.append(f.call(base, w, h, u, clampf(v + sin(u * 9.0 + i) * 0.03, 0.05, 0.95)))
+			ci.draw_polyline(pts, grain, 1.0)
+		# A knot now and then.
+		if rng.randf() < 0.5:
+			var kp: Vector2 = f.call(base, w, h, rng.randf_range(0.2, 0.8), rng.randf_range(0.3, 0.7))
+			ci.draw_set_transform(kp, 0, Vector2(1.6, 0.8))
+			ci.draw_circle(Vector2.ZERO, 1.6, col.darkened(0.45))
+			ci.draw_set_transform(Vector2.ZERO, 0, Vector2.ONE)
+	# Finger joints on the front corner.
+	var j := int(maxf(2.0, h / 6.0))
+	for i in j:
+		if i % 2 == 0:
+			face_quad(ci, true, base, w, h, 0.0, float(i) / j, 0.06, float(i + 1) / j, col.lightened(0.05))
+		else:
+			face_quad(ci, false, base, w, h, 0.94, float(i) / j, 1.0, float(i + 1) / j, col.darkened(0.22))
+	# Edges: dark seam at the bottom, bright lip at the top.
+	ci.draw_polyline(PackedVector2Array([left_pt(base, w, h, 0, 0), left_pt(base, w, h, 1, 0), right_pt(base, w, h, 1, 0)]), col.darkened(0.55), 1.5)
+	ci.draw_polyline(PackedVector2Array([left_pt(base, w, h, 0, 1), left_pt(base, w, h, 1, 1), right_pt(base, w, h, 1, 1)]), col.lightened(0.35), 1.2)
+	ci.draw_line(left_pt(base, w, h, 1, 0), left_pt(base, w, h, 1, 1), col.lightened(0.15), 1.0)
+	return top
+
+
+## Hand-hold: a recessed slot cut into a face.
+static func handhold(ci: CanvasItem, right: bool, base: Vector2, w: float, h: float, col: Color) -> void:
+	face_quad(ci, right, base, w, h, 0.35, 0.5, 0.65, 0.72, col.darkened(0.5))
+	face_quad(ci, right, base, w, h, 0.35, 0.5, 0.65, 0.56, col.darkened(0.25))
+
+
+## Cinder block with its two hollow cores showing on the front faces.
+static func cinder_block(ci: CanvasItem, base: Vector2, w: float, h: float) -> Vector2:
+	var c := Color(0.6, 0.59, 0.56)
+	var top := box(ci, base, w, h, c)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = int(base.x * 7 + base.y * 13)
+	# Speckled concrete.
+	for i in 14:
+		var p: Vector2 = left_pt(base, w, h, rng.randf(), rng.randf()) if i % 2 == 0 else right_pt(base, w, h, rng.randf(), rng.randf())
+		ci.draw_circle(p, 0.8, Color(0.4, 0.39, 0.37, 0.6))
+	# Hollow cores on the top face.
+	for s in [-0.22, 0.22]:
+		var cc := top + Vector2(s * w * 0.5, s * w * 0.25)
+		ci.draw_colored_polygon(diamond(cc, w * 0.32), Color(0.28, 0.27, 0.25))
+	return top

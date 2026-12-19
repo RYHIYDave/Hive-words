@@ -87,32 +87,49 @@ func _draw() -> void:
 	var base := Vector2(0, 22)
 	if selected and alive:
 		IsoScript.ground_ellipse(self, base + Vector2(0, 4), 60.0 + sin(bob * 4.0) * 3.0, Color(1, 0.95, 0.4, 0.9), 4.0)
-	IsoScript.ground_ellipse(self, base + Vector2(6, 8), 50, Color(0, 0, 0, 0.18))
+	# Soft shadow cast down-right by the sun in the upper left.
+	IsoScript.ground_ellipse(self, base + Vector2(14, 10), 56, Color(0, 0, 0, 0.12))
+	IsoScript.ground_ellipse(self, base + Vector2(8, 6), 44, Color(0, 0, 0, 0.14))
 	# Cinder-block stand.
-	IsoScript.box(self, base + Vector2(-20, 0), 34, 10, Color(0.62, 0.6, 0.56))
-	IsoScript.box(self, base + Vector2(20, 0), 34, 10, Color(0.62, 0.6, 0.56))
-	var top := base + Vector2(0, -10)
+	IsoScript.cinder_block(self, base + Vector2(-18, -2), 30, 12)
+	IsoScript.cinder_block(self, base + Vector2(18, 2), 30, 12)
+	var top := base + Vector2(0, -12)
 	if not alive:
-		IsoScript.box(self, top + Vector2(-8, 4), 60, 6, Color(0.35, 0.25, 0.18))
+		IsoScript.wood_box(self, top + Vector2(-8, 4), 60, 6, Color(0.4, 0.29, 0.2), 3)
 		draw_line(top + Vector2(-30, -4), top + Vector2(20, -16), Color(0.35, 0.25, 0.18), 6)
 		draw_line(top + Vector2(-10, -8), top + Vector2(30, 2), Color(0.3, 0.2, 0.15), 5)
 		return
-	var wood := Color(0.9, 0.68, 0.38)
+	var wood := Color(0.88, 0.67, 0.4)
 	if hit_flash > 0.0:
 		wood = wood.lerp(Color(1, 0.4, 0.3), 0.6)
-	# Bottom board with the entrance slot on the front-left face.
-	top = IsoScript.box(self, top, 70, 5, wood.darkened(0.2))
+	# Bottom board, with a landing board sticking out under the entrance.
+	var bb := top
+	top = IsoScript.wood_box(self, top, 72, 5, wood.darkened(0.25), 11)
+	var lb0: Vector2 = IsoScript.left_pt(bb, 72, 5, 0.2, 1.0)
+	var lb1: Vector2 = IsoScript.left_pt(bb, 72, 5, 0.8, 1.0)
+	var out := Vector2(-9, 9)
+	draw_colored_polygon(PackedVector2Array([lb0, lb1, lb1 + out, lb0 + out]), wood.darkened(0.1))
+	draw_colored_polygon(PackedVector2Array([lb0 + out, lb1 + out, lb1 + out + Vector2(0, 3), lb0 + out + Vector2(0, 3)]), wood.darkened(0.4))
 	var heights := box_heights()
 	for i in heights.size():
-		var bottom := top
-		top = IsoScript.box(self, top, 66, heights[i], wood if i % 2 == 0 else wood.darkened(0.05), Color(0.5, 0.33, 0.15, 0.7))
-		# Hand-holds cut into each box's side.
-		draw_line(bottom + Vector2(-22, 2 - heights[i] * 0.55), bottom + Vector2(-12, 7 - heights[i] * 0.55), Color(0.45, 0.3, 0.12), 3)
-		draw_line(bottom + Vector2(12, 7 - heights[i] * 0.55), bottom + Vector2(22, 2 - heights[i] * 0.55), Color(0.4, 0.26, 0.1), 3)
-	var entrance := base + Vector2(0, -10 - 5)
-	draw_colored_polygon(PackedVector2Array([entrance + Vector2(-26, 2), entrance + Vector2(-8, 11), entrance + Vector2(-8, 7), entrance + Vector2(-26, -2)]), Color(0.15, 0.1, 0.05))
-	# Telescoping white lid.
-	IsoScript.box(self, top, 74, 8, Color(0.93, 0.92, 0.88), Color(0.6, 0.58, 0.55, 0.8))
+		var c := wood if i % 2 == 0 else wood.darkened(0.06)
+		var b0 := top
+		top = IsoScript.wood_box(self, top, 66, heights[i], c, slot_index * 31 + i * 7)
+		IsoScript.handhold(self, false, b0, 66, heights[i], c)
+		IsoScript.handhold(self, true, b0, 66, heights[i], c)
+		if i == 0:
+			# Entrance reducer slot at the bottom of the first box.
+			IsoScript.face_quad(self, false, b0, 66, heights[i], 0.3, 0.0, 0.7, 0.18, Color(0.1, 0.06, 0.03))
+	# A few guard bees on the landing board.
+	for k in 3:
+		var bp := lb0.lerp(lb1, 0.25 + k * 0.25) + out * 0.5 + Vector2(sin(bob * 3.0 + k) * 2.0, 0)
+		draw_circle(bp, 2.2, Color(0.95, 0.75, 0.15))
+		draw_line(bp + Vector2(-1.5, 0), bp + Vector2(1.5, 0), Color(0.15, 0.1, 0.05), 1.0)
+	# Telescoping metal lid with a brick on top, the way beekeepers weigh it down.
+	var lid_top := IsoScript.box(self, top + Vector2(0, 2), 76, 10, Color(0.8, 0.82, 0.84), Color(0.45, 0.47, 0.5, 0.8))
+	draw_line(lid_top + Vector2(-30, -1), lid_top + Vector2(-4, -14), Color(1, 1, 1, 0.55), 2.0)
+	var brick := IsoScript.box(self, lid_top + Vector2(6, 2), 28, 7, Color(0.66, 0.3, 0.2))
+	draw_line(brick + Vector2(-10, 0), brick + Vector2(6, -6), Color(0.5, 0.2, 0.12, 0.6), 1.0)
 	# Honey bar (gold) and structure bar (green) under the hive.
 	var bw := 76.0
 	draw_rect(Rect2(-bw / 2, 46, bw, 7), Color(0, 0, 0, 0.45))
