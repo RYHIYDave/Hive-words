@@ -26,7 +26,7 @@ const FIRST_KIND := {
 	"nurse": ["Five letters raises a [b]nurse bee[/b]. Youngest workers in the hive, and they feed the babies in the brood frames. More nurses, more guards hatchin' back after a fight.", "warm"],
 	"flower": ["Seven letters plants a [b]flower[/b]. Real honey plants, mind you. Tap an open patch of meadow. Closer nectar, shorter trips, more honey.", "nostalgic"],
 	"tower": ["Eight letters or more? Well, well. That's a [b]Wax Cannon[/b]. Spell more long words and it gets meaner. Like me.", "mischief"],
-	"queen": ["A [b]pangram[/b]! All seven letters! That's a new [b]queen[/b]. Now we can [b]split[/b] the hive and start a whole new colony.", "excited"],
+	"queen": ["A [b]pangram[/b]! The nurses are packin' a cell with [b]royal jelly[/b]. Any girl fed nothin' but that grows up a [b]queen[/b]. By mornin' it's capped, then we [b]split[/b] the hive.", "excited"],
 }
 
 const RELEASE_PROMPT := ["Every bee you raise eats honey. Can't make more by starin' at 'em. When you're done, hit [b]Start the day[/b] and let the foragers fly. Start early and I'll throw in a few bucks. Keep spellin' all day, too.", "pointing"]
@@ -65,7 +65,7 @@ const WAVE_ONE_DONE := [
 
 const VARROA := [
 	["Ugh. [b]Varroa mites[/b]. Nasty little bloodsuckers ride on the workers and make 'em sick. That's real, kid. Biggest pest honey bees have got.", "nervous"],
-	["Hit [b]Mite check[/b] before they spread. Real beekeepers check their hives for mites all the time. I check twice. Then once more.", "determined"],
+	["When the critters clear off, open the hive, pull a [b]brood frame[/b] and do a [b]mite check[/b] before they spread. Real beekeepers check their hives for mites all the time. I check twice. Then once more.", "determined"],
 ]
 
 const HIVE_OPEN := [
@@ -79,9 +79,15 @@ const FRAMES_FULL := ["Every frame's drawn. You want more comb, you need another
 const SHOP_OPEN := ["Supply shop. Sell some honey at the market, buy boxes and whatever else the bees need. Don't sell so much you can't feed 'em. Honey's their health too.", "skeptical"]
 const BEAR_FENCE := ["Electric fence. Best money a beekeeper in bear country ever spends. A bear hits that wire once and thinks real hard about it.", "sly"]
 
-const SWARM_READY := ["[b]Tap a glowing stand[/b]. We'll lift a couple frames of brood and a couple of honey out of the hive you've got selected, bees and all, and give 'em to the new queen. That's a [b]split[/b]. It's how beekeepers make two colonies outta one.", "teaching"]
+const QCELL_CAPPED := ["See that crown over the hive? The queen cell's [b]capped[/b]. Open her up, find the frame with the peanut-lookin' cell hangin' off it, and split. Wait a day and they'll swarm on ya.", "pointing"]
+const SWARMED := ["Dang it. Waited too long. The new queen hatched, and the old one flew off with half the foragers. That's a [b]swarm[/b]. Catch the cell sooner next time.", "exasperated"]
+const SWARM_READY := ["[b]Tap a glowing stand[/b]. We'll lift the queen-cell frame, another frame of brood and a couple of honey, bees and all, into the new box. That's a [b]split[/b]. It's how beekeepers make two colonies outta one.", "teaching"]
 const NO_DRONES := ["No drones? She flew out to mate and came home with nobody. She'll lay, but slow. Spell words with a [b]repeated letter[/b] to raise drones before the next split.", "confused"]
 const SPLIT_DONE := ["There. New queen, her own brood, a little honey to get by. The old hive's lighter now, so build it back up. Takes a strong hive to make a split.", "pleased"]
 
 const WIN := ["Well I'll be. You ran off a bear with a dictionary. ...I suppose you can come back tomorrow.", "laughing"]
 const LOSE := ["Hmph. Bees don't quit, and neither do beekeepers. Dust yourself off and try again.", "determined"]
+
+const HARVEST := ["Now that's capped honey. Wax caps mean it's dry enough to keep. Take what they can spare, and sell it. Never take their last frame, though. They gotta eat too.", "proud"]
+const HONEY_BOUND := ["Hive's [b]honey-bound[/b]. Every cell's full of honey, so the queen's got nowhere to lay. Open her up and [b]harvest[/b] a capped frame. Look for the jar.", "exasperated"]
+const BEETLES := ["See that bug over the hive? [b]Small hive beetles[/b]. Their grubs slime the honey till it runs out the door. Open up, find the frame, squash 'em.", "angry"]

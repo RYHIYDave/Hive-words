@@ -123,6 +123,8 @@ func build(h: Node2D, info: Dictionary) -> void:
 	strength = info
 	inspected = -1
 	busy = false
+	hovered = -1
+	pending_pick = -1
 	for c in stack.get_children():
 		c.queue_free()
 	frames.clear()
@@ -160,6 +162,8 @@ func build(h: Node2D, info: Dictionary) -> void:
 				local = honey_fill
 			var face := _face_for(bi, fi, local)
 			var node := _frame(Vector3(x, y, 0), bh, face, f["use"])
+			if f.has("qcell"):
+				_queen_cell(node, f["qcell"] == "capped")
 			frames.append({"node": node, "box": bi, "frame": fi, "home": node.transform, "h": bh, "face": face})
 		y += bh + GAP
 	_top_bees(y)
@@ -243,6 +247,24 @@ func _frame(pos: Vector3, h: float, face: String, use: String) -> Node3D:
 	tack.position = Vector3(0, fh + 0.015, L / 2 - 0.02)
 	n.add_child(tack)
 	return n
+
+
+## A queen cell: a big peanut-shaped wax cell hanging off the bottom of the
+## comb on both faces. Open ones glisten with royal jelly; capped ones darken.
+func _queen_cell(n: Node3D, capped: bool) -> void:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = Color(0.72, 0.5, 0.25) if capped else Color(0.95, 0.85, 0.6)
+	m.roughness = 0.8 if capped else 0.3
+	for side in [-1.0, 1.0]:
+		var c := MeshInstance3D.new()
+		var cm := CapsuleMesh.new()
+		cm.radius = 0.028
+		cm.height = 0.11
+		c.mesh = cm
+		c.material_override = m
+		c.position = Vector3(side * (FRAME_T / 2 + 0.03), 0.12, 0.05)
+		c.rotation.z = side * 0.25
+		n.add_child(c)
 
 
 ## Bees crawling on the top bars: a crowded hive boils over the frames.
@@ -356,6 +378,50 @@ func tap(pos: Vector2) -> bool:
 	return false
 
 
+## Index into `frames` of a box/frame, or -1.
+func index_of(bi: int, fi: int) -> int:
+	for i in frames.size():
+		if frames[i]["box"] == bi and frames[i]["frame"] == fi:
+			return i
+	return -1
+
+
+var pending_pick := -1
+var hovered := -1
+
+
+## While a finger slides along the frame tabs, the frame under it lifts a
+## little out of the box so you can see which one you're on.
+func hover(bi: int, fi: int) -> void:
+	var i := index_of(bi, fi) if bi >= 0 else -1
+	if i == hovered or busy or inspected >= 0:
+		return
+	for k in [hovered, i]:
+		if k < 0:
+			continue
+		var fr: Dictionary = frames[k]
+		var tr: Transform3D = fr["home"]
+		if k == i:
+			tr.origin.y += fr["h"] * 0.35
+		create_tween().tween_property(fr["node"], "transform", tr, 0.12)
+	hovered = i
+
+
+## Pulls this frame out, putting back any frame already in your hands first.
+func pick(bi: int, fi: int) -> void:
+	var i := index_of(bi, fi)
+	if i < 0 or busy:
+		return
+	hovered = -1
+	if inspected == i:
+		return
+	if inspected >= 0:
+		pending_pick = i
+		put_back()
+		return
+	pull_out(i)
+
+
 func pull_out(i: int) -> void:
 	inspected = i
 	busy = true
@@ -396,7 +462,11 @@ func put_back() -> void:
 	t.tween_callback(func():
 		busy = false
 		_clear_face_bees(n)
-		frame_returned.emit())
+		frame_returned.emit()
+		if pending_pick >= 0:
+			var p := pending_pick
+			pending_pick = -1
+			pull_out(p))
 
 
 ## While you hold a frame, the rest of the hive steps out of the way.

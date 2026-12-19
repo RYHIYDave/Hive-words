@@ -14,6 +14,7 @@ var boxes: Array = []        # bottom to top: {"type": "deep"/"super", "frames":
 var structure := D.HIVE_STRUCTURE
 var nectar := 0.0            # gathered during this wave, becomes honey at wave end
 var soldier_target := 0      # soldiers earned by words; lost ones re-hatch for honey
+var mites := false           # set by main: some of this hive's bees carry varroa
 var young := 0               # new bees (3-letter words): nurse today, become guards at the next dawn
 var upgrades := {}           # shop items installed on this hive (ant_moat, ...)
 var trap_timer := 0.0
@@ -93,11 +94,62 @@ func take_frames(use: String, n: int) -> int:
 			if taken >= n:
 				return taken
 			var f: Dictionary = frames[fi]
-			if f["drawn"] and f["use"] == use:
+			if f["drawn"] and f["use"] == use and not f.has("qcell"):
 				f["drawn"] = false
 				taken += 1
 	honey = minf(honey, cap())
 	return taken
+
+
+## Queen cells. A pangram puts royal jelly in a cell on a brood frame
+## ("jelly"); by the next dawn the bees have capped it ("capped") and it can
+## go into a split. Left another day, the colony swarms instead.
+## Returns the frame used, or [] if there's no drawn brood frame for it.
+func start_queen_cell() -> Array:
+	for bi in boxes.size():
+		if boxes[bi]["type"] != "deep":
+			continue
+		var frames: Array = boxes[bi]["frames"]
+		for fi in _centre_out(frames.size()):
+			var f: Dictionary = frames[fi]
+			if f["drawn"] and f["use"] == "brood" and not f.has("qcell"):
+				f["qcell"] = "jelly"
+				return [bi, fi]
+	return []
+
+
+## [box, frame, state] for each queen cell in the hive.
+func queen_cells() -> Array:
+	var out: Array = []
+	for bi in boxes.size():
+		for fi in boxes[bi]["frames"].size():
+			var f: Dictionary = boxes[bi]["frames"][fi]
+			if f.has("qcell"):
+				out.append([bi, fi, f["qcell"]])
+	return out
+
+
+## Overnight: jelly cells get capped, and capped cells left a whole day
+## make the colony swarm. Returns "capped", "swarm" or "".
+func age_queen_cells() -> String:
+	var what := ""
+	for c in queen_cells():
+		var f: Dictionary = boxes[c[0]]["frames"][c[1]]
+		if c[2] == "jelly":
+			f["qcell"] = "capped"
+			what = "capped" if what == "" else what
+		elif c[2] == "capped":
+			f.erase("qcell")
+			what = "swarm"
+	return what
+
+
+## Lifts one frame out (for a split), queen cell and all.
+func take_frame(bi: int, fi: int) -> void:
+	var f: Dictionary = boxes[bi]["frames"][fi]
+	f["drawn"] = false
+	f.erase("qcell")
+	honey = minf(honey, cap())
 
 
 ## A split's new hive: one deep holding the frames that were moved in,
@@ -170,7 +222,7 @@ func nurse_cap() -> int:
 
 ## Seconds between soldier re-hatches during a wave; each nurse speeds it up.
 func rehatch_interval() -> float:
-	return D.REHATCH_INTERVAL / ((1.0 + D.NURSE_SPEEDUP * (nurses + young)) * laying)
+	return D.REHATCH_INTERVAL / ((1.0 + D.NURSE_SPEEDUP * (nurses + young)) * laying * (0.5 if honey_bound() else 1.0))
 
 
 func soldier_cap() -> int:
@@ -217,6 +269,94 @@ func _process(delta: float) -> void:
 	hit_flash = maxf(hit_flash - delta, 0.0)
 	bob += delta
 	queue_redraw()
+
+
+## So full of honey the queen has no empty cells to lay in.
+func honey_bound() -> bool:
+	return honey >= cap() * D.HONEY_BOUND
+
+
+## Capped honey can be harvested once the honey frames look capped.
+func can_harvest(bi: int, fi: int) -> bool:
+	var f: Dictionary = boxes[bi]["frames"][fi]
+	# Never take their last honey frame: the bees have to eat too.
+	return f["drawn"] and f["use"] == "honey" and drawn_frames("honey") >= 2 \
+		and honey >= cap() * 0.55 and honey >= D.HONEY_PER_HONEY_FRAME
+
+
+## Frames with small hive beetles in them.
+func beetle_frames() -> Array:
+	var out: Array = []
+	for bi in boxes.size():
+		for fi in boxes[bi]["frames"].size():
+			if boxes[bi]["frames"][fi].get("pest", "") == "beetles":
+				out.append([bi, fi])
+	return out
+
+
+## Beetles move into a drawn honey frame. Returns false if there's none.
+func add_beetles() -> bool:
+	var spots: Array = []
+	for bi in boxes.size():
+		for fi in boxes[bi]["frames"].size():
+			var f: Dictionary = boxes[bi]["frames"][fi]
+			if f["drawn"] and f["use"] == "honey" and not f.has("pest"):
+				spots.append([bi, fi])
+	if spots.is_empty():
+		return false
+	var s: Array = spots[randi() % spots.size()]
+	boxes[s[0]]["frames"][s[1]]["pest"] = "beetles"
+	return true
+
+
+## Little bubbles over the hive that say "open me, something's going on".
+func cues() -> Array:
+	var out: Array = []
+	for c in queen_cells():
+		if c[2] == "capped":
+			out.append("queen")
+			break
+	if mites:
+		out.append("mites")
+	if not beetle_frames().is_empty():
+		out.append("beetles")
+	if honey_bound():
+		out.append("honey")
+	return out
+
+
+func _draw_cues(at: Vector2) -> void:
+	var list := cues()
+	var x0 := at.x - (list.size() - 1) * 22.0
+	for i in list.size():
+		var c := Vector2(x0 + i * 44.0, at.y + sin(bob * 3.0 + i) * 3.0)
+		draw_circle(c + Vector2(0, 2), 19.0, Color(0, 0, 0, 0.3))
+		draw_circle(c, 19.0, Color(1, 0.97, 0.85))
+		draw_arc(c, 19.0, 0, TAU, 24, Color(0.72, 0.45, 0.08), 2.5)
+		draw_colored_polygon(PackedVector2Array([c + Vector2(-6, 19), c + Vector2(6, 19), c + Vector2(0, 26)]), Color(1, 0.97, 0.85))
+		match list[i]:
+			"queen":
+				var gold := Color(1, 0.78, 0.15)
+				draw_colored_polygon(PackedVector2Array([c + Vector2(-11, 7), c + Vector2(-12, -7), c + Vector2(-5, 0),
+					c + Vector2(0, -10), c + Vector2(5, 0), c + Vector2(12, -7), c + Vector2(11, 7)]), gold)
+				draw_rect(Rect2(c + Vector2(-11, 5), Vector2(22, 4)), Color(0.8, 0.5, 0.05))
+			"mites":
+				# A worker with red mites on her back.
+				draw_circle(c, 9.0, Color(0.9, 0.7, 0.2))
+				draw_line(c + Vector2(-9, 0), c + Vector2(9, 0), Color(0.25, 0.15, 0.05), 3.0)
+				draw_circle(c + Vector2(-4, -5), 3.5, Color(0.75, 0.1, 0.05))
+				draw_circle(c + Vector2(5, 3), 3.5, Color(0.75, 0.1, 0.05))
+			"beetles":
+				draw_colored_polygon(PackedVector2Array([c + Vector2(0, -11), c + Vector2(7, -4), c + Vector2(7, 8), c + Vector2(0, 11), c + Vector2(-7, 8), c + Vector2(-7, -4)]), Color(0.18, 0.12, 0.08))
+				draw_line(c + Vector2(0, -6), c + Vector2(0, 10), Color(0.4, 0.3, 0.2), 1.5)
+				for k in [-1.0, 1.0]:
+					draw_line(c + Vector2(6 * k, -2), c + Vector2(12 * k, -6), Color(0.18, 0.12, 0.08), 2.0)
+					draw_line(c + Vector2(6 * k, 5), c + Vector2(12 * k, 9), Color(0.18, 0.12, 0.08), 2.0)
+			"honey":
+				# A full honey jar: time to harvest.
+				draw_rect(Rect2(c + Vector2(-9, -6), Vector2(18, 17)), Color(1, 0.7, 0.1))
+				draw_rect(Rect2(c + Vector2(-10, -11), Vector2(20, 6)), Color(0.85, 0.55, 0.2))
+				draw_line(c + Vector2(-5, -2), c + Vector2(-5, 7), Color(1, 0.9, 0.6), 2.0)
 
 
 ## Heights of the stacked boxes, bottom first: tall deeps, short supers.
@@ -271,6 +411,7 @@ func _draw() -> void:
 		_draw_part(t, p, c)
 		p.y -= HIVE_ART[t]["h"]
 	_draw_part("lid", p, tint)
+	_draw_cues(p + Vector2(0, -40))
 	# Honey bar (gold) and structure bar (green) under the hive.
 	var bw := 76.0
 	draw_rect(Rect2(-bw / 2, 46, bw, 7), Color(0, 0, 0, 0.45))
