@@ -386,7 +386,7 @@ func _rehatch(delta: float) -> void:
 			h.rehatch_timer = 0.0
 			continue
 		h.rehatch_timer += delta
-		if h.rehatch_timer >= D.REHATCH_INTERVAL and h.spendable() >= D.REHATCH_COST:
+		if h.rehatch_timer >= h.rehatch_interval() and h.spendable() >= D.REHATCH_COST:
 			h.rehatch_timer = 0.0
 			h.take_honey(D.REHATCH_COST)
 			spawn_bee(h, "soldier")
@@ -497,7 +497,13 @@ func wave_end_colony() -> Dictionary:
 		var before: float = h.structure
 		h.repair(workers * D.REPAIR_PER_WORKER)
 		repaired += h.structure - before
-		# Between waves the hive re-hatches lost soldiers, paying honey for each.
+		# Between waves nurses raise one fallen soldier each for free, then the
+		# hive pays honey for the rest.
+		for n in h.nurses:
+			if bees_of(h, "soldier") >= h.soldier_target:
+				break
+			spawn_bee(h, "soldier")
+			hatched += 1
 		while bees_of(h, "soldier") < h.soldier_target and h.spendable() >= D.REHATCH_COST:
 			h.take_honey(D.REHATCH_COST)
 			spawn_bee(h, "soldier")

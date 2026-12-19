@@ -30,8 +30,9 @@ const QUIPS := {
 const RULES := (
 	"[b]Spell words to grow your colony.[/b] Every word must use the [color=#c77800]center letter[/color] and be 3+ letters long.\n\n"
 	+ "3 letters: [b]wax comb[/b] on an empty frame (honey frames store honey, brood frames raise more bees)\n"
-	+ "4 letters: [b]worker[/b] (forages flowers, makes honey, repairs)\n"
-	+ "5-6 letters: [b]soldier[/b] (stings one predator, then dies)\n"
+	+ "4 letters: [b]soldier[/b] (stings one predator, then dies)\n"
+	+ "5 letters: [b]worker[/b] (forages flowers, makes honey, repairs)\n"
+	+ "6 letters: [b]nurse bee[/b] (raises brood: fallen soldiers re-hatch faster, and free between waves)\n"
 	+ "7+ letters: [b]Wax Cannon[/b] tower\n"
 	+ "Pangram (all 7 letters): [b]queen[/b]. Pair her with a drone (any word with a repeated letter) to swarm to a new hive.\n\n"
 	+ "Honey is your health [i]and[/i] your money. Lose every hive and the run is over. Survive 10 waves and the black bear to win.\n\n"
@@ -39,11 +40,13 @@ const RULES := (
 )
 const KIND_LABEL := {
 	"comb": "Wax comb", "worker": "Worker bee", "soldier": "Soldier bee",
-	"tower": "Wax Cannon", "queen": "Queen",
+	"tower": "Wax Cannon", "queen": "Queen", "nurse": "Nurse bee",
 }
 
 var rng := RandomNumberGenerator.new()
 var puzzle: Puzzle
+var pool: Array = []           # every puzzle in data/puzzles.json
+var used_puzzles := {}         # pool indexes used this run
 var field: Node2D
 var panel: Control
 var sfx: Node
@@ -343,9 +346,24 @@ func _greet() -> void:
 
 # --- Run flow ---------------------------------------------------------------------
 
-func new_run() -> void:
-	puzzle = PuzzleScript.random_from_pool(rng)
+## A fresh letter set from the pool, avoiding ones already used this run.
+func _next_puzzle() -> void:
+	if pool.is_empty():
+		pool = PuzzleScript.load_pool()
+	if used_puzzles.size() >= pool.size():
+		used_puzzles.clear()
+	var i := rng.randi_range(0, pool.size() - 1)
+	while used_puzzles.has(i):
+		i = (i + 1) % pool.size()
+	used_puzzles[i] = true
+	puzzle = PuzzleScript.from_dict(pool[i])
 	panel.set_letters(puzzle.center, puzzle.outer)
+	current = ""
+
+
+func new_run() -> void:
+	used_puzzles.clear()
+	_next_puzzle()
 	field.reset_run()
 	for i in 2:
 		field.spawn_bee(field.hives[0], "worker")
@@ -364,7 +382,7 @@ func new_run() -> void:
 	guide_queue = []
 	build_words = 0
 	_reset_wave_stats()
-	result_label.text = "This hive has %d words to find. They come back every wave." % puzzle.words.size()
+	result_label.text = "%d words to find. Every wave brings new letters." % puzzle.words.size()
 	_refresh()
 
 
@@ -378,9 +396,10 @@ func _reset_wave_stats() -> void:
 func _begin_build() -> void:
 	phase = "build"
 	wave_index += 1
-	puzzle.reset_wave()
+	_next_puzzle()
+	_refresh_word()
 	_reset_wave_stats()
-	result_label.text = "New wave, fresh words: every word works again."
+	result_label.text = "New letters! %d words to find." % puzzle.words.size()
 	_refresh()
 
 
@@ -476,7 +495,7 @@ func _game_over() -> void:
 	mite_button.visible = false
 	var body := "Every hive has fallen. The meadow critters are very full.\n\n"
 	body += "You reached wave %d and found %d words.\n[b]Score: %d[/b]\n\n" % [wave_index + 1, words_total, words_total * 10 + wave_index * 50]
-	body += "Tip: soldiers (5-6 letter words) stop thieves, and comb (3-letter words) stores the honey you need for re-hatching."
+	body += "Tip: soldiers (4-letter words) stop thieves, and comb (3-letter words) stores the honey you need for re-hatching."
 	body += "\n\n[i]Brian: %s[/i]" % L.LOSE[0]
 	brian.clear()
 	_show_overlay("The hive has fallen", body, "Try again", "restart")
@@ -617,6 +636,14 @@ func _build(kind: String, w: String) -> String:
 			field.spawn_bee(h, "soldier")
 			field.float_text(h.position + Vector2(0, -70), "+1 soldier", Color(1, 0.6, 0.2))
 			return label + "soldier bee ready to sting"
+		"nurse":
+			if h.nurses >= h.nurse_cap():
+				h.add_honey(2.0)
+				return label + "nurse cap reached (%d), +2 honey. Draw brood frames to raise it." % h.nurse_cap()
+			h.nurses += 1
+			_unlock("nurse")
+			field.float_text(h.position + Vector2(0, -70), "+1 nurse", Color(1, 0.85, 0.9))
+			return label + "nurse bee joins the brood nest (%d)" % h.nurses
 		"tower":
 			var t: Dictionary = field.add_tower(h)
 			field.float_text(h.position + Vector2(0, -70), "Wax Cannon!", Color(1, 0.9, 0.5), 26)
@@ -891,9 +918,9 @@ func _refresh() -> void:
 		wave_label.text += "\nDefend!"
 	var h: Node2D = field.selected_hive()
 	if h:
-		hive_label.text = "Selected hive: frames %d/%d (honey %d/%d)  workers %d/%d  soldiers %d/%d  towers %d" % [
+		hive_label.text = "Selected hive: frames %d/%d (honey %d/%d)  workers %d/%d  soldiers %d/%d  nurses %d  towers %d" % [
 			h.drawn_frames(), h.total_frames(), int(h.honey), int(h.cap()), field.bees_of(h, "worker"), h.worker_cap(),
-			h.soldier_target, h.soldier_cap(), field.towers_of(h).size()]
+			h.soldier_target, h.soldier_cap(), h.nurses, field.towers_of(h).size()]
 		if queens > 0 or drones > 0:
 			hive_label.text += "  queens %d drones %d" % [queens, drones]
 	go_button.disabled = phase != "build"

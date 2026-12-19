@@ -44,6 +44,8 @@ const SOLDIER_STING := 32.0
 const SOLDIER_GUARD_RANGE := 170.0
 const REHATCH_INTERVAL := 6.0
 const REHATCH_COST := 2.0
+const NURSE_SPEEDUP := 0.5        # each nurse: re-hatch 50% faster during waves
+# Between waves each nurse re-hatches one fallen soldier for free.
 
 const TOWER_RANGE := 190.0
 const TOWER_DAMAGE := 8.0
@@ -125,6 +127,11 @@ const GUIDE := {
 		"title": "The Langstroth hive",
 		"text": "Most beekeepers use boxes with removable wooden frames, a design Lorenzo Langstroth patented in 1852. He noticed bees leave a gap of about a centimetre (\"bee space\") between combs, so frames spaced just right can be lifted out without tearing comb. Deep boxes at the bottom hold the brood nest. Shorter honey supers go on top, above a queen excluder whose gaps let workers through but not the bigger queen.",
 		"wave_line": "Movable frames let beekeepers check on a colony without wrecking it.",
+	},
+	"nurse": {
+		"title": "Nurse bees",
+		"text": "A worker bee's job changes with age. In roughly her first two weeks as an adult she is a nurse: she makes protein-rich brood food (including royal jelly) in glands in her head and feeds the larvae, visiting each one many times a day. Only later does she fly out to forage.",
+		"wave_line": "Young workers nurse the brood before they ever leave the hive.",
 	},
 	"dandelion": {
 		"title": "Dandelion",

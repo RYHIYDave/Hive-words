@@ -32,9 +32,9 @@ func _init() -> void:
 	expect(p.remaining_words().size() == 7, "remaining words excludes used")
 
 	expect(Puzzle.kind_for("cab", false) == "comb", "3 letters -> comb")
-	expect(Puzzle.kind_for("able", false) == "worker", "4 letters -> worker")
-	expect(Puzzle.kind_for("bread", false) == "soldier", "5 letters -> soldier")
-	expect(Puzzle.kind_for("cradle", false) == "soldier", "6 letters -> soldier")
+	expect(Puzzle.kind_for("able", false) == "soldier", "4 letters -> soldier")
+	expect(Puzzle.kind_for("bread", false) == "worker", "5 letters -> worker")
+	expect(Puzzle.kind_for("cradle", false) == "nurse", "6 letters -> nurse")
 	expect(Puzzle.kind_for("cradles", false) == "tower", "7 letters -> tower")
 	expect(Puzzle.kind_for("barcelad", true) == "queen", "pangram -> queen, beats tower")
 	expect(p.is_pangram("BARCELAD"), "pangram lookup")

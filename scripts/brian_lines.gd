@@ -19,8 +19,9 @@ const RETURNING := [
 # First time each word length pays off.
 const FIRST_KIND := {
 	"comb": ["Three letters draws [b]wax comb[/b] on an empty frame. Honey frames hold honey, brood frames raise more bees. Tap the hive twice to look inside. Boring? Sure. So's a full pantry, till winter.", "pleased"],
-	"worker": ["Four letters hatches a [b]worker[/b]. During a wave she'll fly out to the flowers for nectar and turn it into honey. Hardest workers in the meadow. Present company excluded.", "pleased"],
-	"soldier": ["Five or six letters gets you a [b]soldier[/b]. She stings once and that's it for her, same as real honey bees. Brave little things. Don't waste 'em.", "pleased"],
+	"worker": ["Five or six letters hatches a [b]worker[/b]. During a wave she'll fly out to the flowers for nectar and turn it into honey. Hardest workers in the meadow. Present company excluded.", "pleased"],
+	"soldier": ["Four letters gets you a [b]soldier[/b]. She stings once and that's it for her, same as real honey bees. Brave little things. Don't waste 'em.", "pleased"],
+	"nurse": ["Six letters? That's a [b]nurse bee[/b]. Young workers feed the babies in the brood frames. More nurses, more soldiers hatchin' back after a fight. And they don't eat my honey doin' it.", "pleased"],
 	"tower": ["Seven letters or more? Well, well. That's a [b]Wax Cannon[/b]. Spell more long words and it gets meaner. Like me.", "pleased"],
 	"queen": ["A [b]pangram[/b]! All seven letters! That's a new [b]queen[/b]. She needs a [b]drone[/b] to mate, and you get drones from words with a repeated letter. Then she swarms off to start a new hive.", "alarmed"],
 }
@@ -39,13 +40,13 @@ const FIRST_ENEMY := {
 	"bear": ["Told ya. [b]BEAR[/b]. She eats honey AND smashes boxes. Every soldier, every cannon, every word you got. Now!", "alarmed"],
 }
 
-const FIRST_STEAL := ["Hey! That's OUR honey! Soldiers stop thieves best. Get a few more five-letter words in there.", "alarmed"]
+const FIRST_STEAL := ["Hey! That's OUR honey! Soldiers stop thieves best. Get a few more four-letter words in there.", "alarmed"]
 const LOW_HONEY := ["Honey's runnin' low. Remember, honey's your hive's health too. Spell some short words and quit spendin'.", "alarmed"]
 const HIVE_FALLEN := ["We lost a hive. Happens to the best of us. Keep the others standing.", "grumpy"]
 
 const WAVE_ONE_DONE := [
 	["Not bad. See all that? Your workers carried nectar home, and the hive turned it into honey. Real bees fan their wings to dry it out, then cap it with wax.", "pleased"],
-	["Now [b]tap a hive[/b] to pick where new bees go, and get spellin'. Same words work again every wave.", "grumpy"],
+	["Now [b]tap a hive[/b] to pick where new bees go, and get spellin'. New letters every wave, so keep your eyes open.", "grumpy"],
 ]
 
 const VARROA := [

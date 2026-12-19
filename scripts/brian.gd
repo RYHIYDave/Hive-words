@@ -17,11 +17,27 @@ var talk := 0.0
 # Optional illustrated portraits (res://art/brian_<mood>.png). When present
 # they replace the code-drawn face; otherwise the drawing is used.
 var portraits := {}
+# Each mood has several faces; Brian picks one he didn't just use, so the
+# same picture doesn't keep coming back.
+const FACES := {
+	"grumpy": ["grumpy", "skeptical"],
+	"pleased": ["pleased", "laughing", "wink"],
+	"alarmed": ["alarmed", "worried"],
+}
+var face := "grumpy"
+
+
+func _pick_face() -> void:
+	var options: Array = FACES.get(mood, [mood]).filter(func(f): return portraits.has(f) and f != face)
+	if options.is_empty():
+		face = mood
+	else:
+		face = options[randi() % options.size()]
 
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	for m in ["grumpy", "pleased", "alarmed"]:
+	for m in ["grumpy", "skeptical", "pleased", "laughing", "wink", "alarmed", "worried"]:
 		var path := "res://art/brian_%s.png" % m
 		if ResourceLoader.exists(path):
 			portraits[m] = load(path)
@@ -78,6 +94,7 @@ func _next() -> void:
 	else:
 		label.text = l
 		mood = "grumpy"
+	_pick_face()
 	label.visible_ratio = 0.0
 	talk = 0.0
 	showing = true
@@ -123,7 +140,7 @@ func _draw() -> void:
 	var bc := Vector2(PORTRAIT * 0.55, size.y * 0.5)
 	draw_circle(bc, 77, Color(0.45, 0.3, 0.12))
 	draw_circle(bc, 73, Color(0.62, 0.82, 0.95))
-	var tex: Texture2D = portraits.get(mood, portraits.get("grumpy"))
+	var tex: Texture2D = portraits.get(face, portraits.get(mood, portraits.get("grumpy")))
 	if tex:
 		var r := 73.0
 		draw_texture_rect(tex, Rect2(bc - Vector2(r, r), Vector2(r, r) * 2.0), false)

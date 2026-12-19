@@ -14,6 +14,7 @@ var boxes: Array = []        # bottom to top: {"type": "deep"/"super", "frames":
 var structure := D.HIVE_STRUCTURE
 var nectar := 0.0            # gathered during this wave, becomes honey at wave end
 var soldier_target := 0      # soldiers earned by words; lost ones re-hatch for honey
+var nurses := 0              # nurse bees (6-letter words): speed up and pay for re-hatching
 var rehatch_timer := 0.0
 var selected := false
 var alive := true
@@ -120,6 +121,16 @@ func cap() -> float:
 
 func worker_cap() -> int:
 	return D.BASE_WORKER_CAP + drawn_frames("brood")
+
+
+## Nurses work the brood frames: one per drawn brood frame.
+func nurse_cap() -> int:
+	return maxi(1, drawn_frames("brood"))
+
+
+## Seconds between soldier re-hatches during a wave; each nurse speeds it up.
+func rehatch_interval() -> float:
+	return D.REHATCH_INTERVAL / (1.0 + D.NURSE_SPEEDUP * nurses)
 
 
 func soldier_cap() -> int:

@@ -109,10 +109,14 @@ static func kind_for(word: String, pangram: bool) -> String:
 	var n := word.length()
 	if n <= 3:
 		return "comb"
+	# Soldiers die when they sting, so the cheaper 4-letter words make them;
+	# workers, who live on and make honey, take 5. Six makes a nurse bee.
 	if n == 4:
-		return "worker"
-	if n <= 6:
 		return "soldier"
+	if n == 5:
+		return "worker"
+	if n == 6:
+		return "nurse"
 	return "tower"
 
 
