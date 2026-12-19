@@ -89,6 +89,10 @@ var fitted := {}
 var hive_label: RichTextLabel
 var hive_card: PanelContainer
 var recent_label: Label
+## The hive card shows for a few seconds after tapping a hive, and while a
+## word is being typed (to preview what it will change).
+const CARD_SECS := 4.0
+var card_time := 0.0
 var recent: Array = []
 var toast_label: Label
 var toast_time := 0.0
@@ -1462,10 +1466,13 @@ func _unhandled_input(ev: InputEvent) -> void:
 		if fp.distance_to(sp) < 60.0:
 			var h: Node2D = field.hives[i]
 			if h != null and h.alive:
-				if h == field.selected_hive() and _calm():
+				# First tap shows the hive's numbers; tap again (card up) to open it.
+				if h == field.selected_hive() and card_time > 0.0 and _calm():
+					card_time = 0.0
 					_open_hive()
 					return
 				field.select_hive(h)
+				card_time = CARD_SECS
 				_refresh()
 			elif field.swarm_ready:
 				_place_swarm(i)
@@ -1657,7 +1664,8 @@ func _refresh() -> void:
 		var sz := hive_card.get_combined_minimum_size()
 		var y: float = cp.y + 44.0 if h.position.y < 400.0 else cp.y - 150.0 - sz.y
 		hive_card.position = Vector2(clampf(cp.x - sz.x / 2.0, 8.0, W - 8.0 - sz.x), clampf(y, FIELD_Y + 70.0, FIELD_Y + FieldScript.SIZE.y - sz.y - 6.0))
-	hive_card.visible = h != null and not (hive_view.visible or shop_view.visible or words_view.visible)
+	var want_card := card_time > 0.0 or _preview_kind() != ""
+	hive_card.visible = want_card and h != null and not (hive_view.visible or shop_view.visible or words_view.visible)
 	goal_label.visible = not (hive_view.visible or shop_view.visible or words_view.visible or overlay.visible)
 	go_button.visible = phase == "build"
 	go_button.disabled = phase != "build"
@@ -1698,6 +1706,10 @@ func _process(delta: float) -> void:
 	if Engine.get_process_frames() % 6 == 0:
 		_refresh()
 	_sunlight(delta)
+	if card_time > 0.0:
+		card_time -= delta
+		if card_time <= 0.0:
+			_refresh()
 	_fit(result_label, 20, 13)
 	_fit(recent_label, 19, 13)
 	_fit(toast_label, 24, 16)

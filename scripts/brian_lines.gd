@@ -33,7 +33,7 @@ const RELEASE_PROMPT := ["Every bee you raise eats honey. Can't make more by sta
 # First-morning walkthrough. Brian nudges, but never gives away a word.
 const TUT_SPELL := "Start down there with the letters. Tap 'em to make [b]any three-letter word[/b], and it has to use the [b]gold one in the middle[/b]. Then hit [b]Enter[/b]."
 const TUT_SOLDIER := "See that? Three letters drew a frame of [b]wax comb[/b] in the hive. Comb holds honey. Now [b]any four-letter word[/b] makes a [b]guard bee[/b] to protect it. Center letter, same as before."
-const TUT_HIVE := "The card by your hive counts your honey and bees. Five letters make workers, six make nurses. The girls are already out foragin'. Tap [b]Open hive[/b] up top and have a look inside."
+const TUT_HIVE := "Tap your hive any time to see its honey and bees. Five letters make workers, six make nurses. The girls are already out foragin'. Tap [b]Open hive[/b] up top and have a look inside."
 const TUT_INHIVE := "Tap a box to pull out a frame. Brown tacks are brood, gold tacks are honey. Close the hive when you've had your look."
 const TUT_DAY := "See a red [b]![/b] at the edge? Trouble's comin' from there. Guards handle it, you keep spellin'. Seven letters plants a flower. That's the whole job. Go on."
 
