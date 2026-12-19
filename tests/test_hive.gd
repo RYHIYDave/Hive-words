@@ -1,0 +1,70 @@
+extends SceneTree
+## Unit tests for hive boxes and frames.
+## Run: godot --headless --path . -s tests/test_hive.gd
+
+const D := preload("res://scripts/game_data.gd")
+const HiveScript := preload("res://scripts/hive.gd")
+
+var failures := 0
+var checks := 0
+
+
+func expect(cond: bool, what: String) -> void:
+	checks += 1
+	if not cond:
+		failures += 1
+		printerr("FAIL: ", what)
+
+
+func _init() -> void:
+	var h: Node2D = HiveScript.new()
+	# Starting hive: one deep, 2 brood + 3 honey drawn.
+	expect(h.boxes.size() == 1 and h.boxes[0]["type"] == "deep", "starts with one deep")
+	expect(h.total_frames() == D.FRAMES_PER_BOX, "one box of frames")
+	expect(h.drawn_frames() == 5, "five frames drawn")
+	expect(h.drawn_frames("brood") == 2, "two brood frames")
+	expect(is_equal_approx(h.cap(), 40.0), "storage 40 (got %s)" % h.cap())
+	expect(h.worker_cap() == 5 and h.soldier_cap() == 5, "bee caps 5/5")
+
+	# Comb draws centre-out in the bottom box.
+	var at: Array = h.draw_next_frame()
+	expect(at.size() == 2 and at[0] == 0, "draws in the deep")
+	expect(at[1] == 6 or at[1] == 0, "next frame is the nearest empty one to the middle (got %s)" % [at])
+	while not h.draw_next_frame().is_empty():
+		pass
+	expect(h.drawn_frames() == D.FRAMES_PER_BOX, "fills every frame")
+	expect(h.draw_next_frame().is_empty(), "full hive draws nothing")
+
+	# Toggling a deep frame changes caps; storage shrinking spills honey.
+	h.honey = h.cap()
+	var before_cap: float = h.cap()
+	var lost: float = h.toggle_frame(0, 0)
+	expect(h.boxes[0]["frames"][0]["use"] == "brood", "honey frame toggled to brood")
+	expect(is_equal_approx(h.cap(), before_cap - 5.0), "brood frame stores less")
+	expect(is_equal_approx(lost, 5.0) and is_equal_approx(h.honey, h.cap()), "excess honey spilled")
+	expect(h.worker_cap() == 6, "brood frame raises worker cap")
+	expect(is_zero_approx(h.toggle_frame(0, 0)), "toggling back loses nothing")
+
+	# Boxes: deeps stack under supers, with limits.
+	expect(h.add_box("super"), "add a super")
+	expect(h.add_box("deep"), "add a second deep")
+	expect(h.boxes[1]["type"] == "deep" and h.boxes[2]["type"] == "super", "deep goes under the super")
+	expect(not h.add_box("deep"), "deep limit")
+	expect(h.add_box("super") and not h.add_box("super"), "super limit")
+	expect(h.total_frames() == 4 * D.FRAMES_PER_BOX, "four boxes of frames")
+	at = h.draw_next_frame()
+	expect(at[0] == 1, "new comb goes in the lower empty box first")
+	# Supers are honey only.
+	h.boxes[2]["frames"][0]["drawn"] = true
+	h.toggle_frame(2, 0)
+	expect(h.boxes[2]["frames"][0]["use"] == "honey", "super frames stay honey")
+
+	# A new swarm hive starts small.
+	var s: Node2D = HiveScript.new()
+	s.setup(D.NEW_HIVE_DRAWN)
+	expect(s.drawn_frames() == 4 and s.drawn_frames("brood") == 2, "swarm hive: 2 brood + 2 honey")
+	h.free()
+	s.free()
+
+	print("%d checks, %d failures" % [checks, failures])
+	quit(1 if failures > 0 else 0)

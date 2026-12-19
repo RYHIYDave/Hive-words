@@ -59,6 +59,7 @@ Needs Godot 4.8 (standard build, not .NET; C# can't export to the web).
 ```sh
 godot --path .                    # play on desktop
 godot --headless --path . -s tests/test_puzzle.gd
+godot --headless --path . -s tests/test_hive.gd
 SMOKE_WORDS=8 godot --headless --path . -s tests/smoke_test.gd
 ```
 

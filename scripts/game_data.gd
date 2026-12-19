@@ -5,13 +5,26 @@ extends RefCounted
 
 # --- Colony -----------------------------------------------------------------
 const START_HONEY := 30.0
-const START_COMB := 4
-const HONEY_PER_COMB := 10.0      # storage cap = comb * this
-const MAX_COMB := 14
+# A hive is a stack of Langstroth boxes. Deeps hold brood or honey frames,
+# honey supers (above a queen excluder) hold honey only. Each 3-letter word
+# draws out wax comb on the next empty frame.
+const FRAMES_PER_BOX := 8
+const HONEY_PER_HONEY_FRAME := 10.0   # storage from a drawn honey frame
+const HONEY_PER_BROOD_FRAME := 5.0    # brood frames keep a honey arc on top
+const MAX_DEEPS := 2
+const MAX_SUPERS := 2
+const DEEP_COST := 12.0
+const SUPER_COST := 8.0
+# Starting deep: frame uses left to right, and how many are drawn (centre out).
+const START_FRAMES := ["honey", "honey", "brood", "brood", "honey", "honey", "honey", "honey"]
+const START_DRAWN := [1, 2, 3, 4, 5]  # drawn at the start: 2 brood + 3 honey = 40 storage
+# A new deep comes set up the way bees build: brood in the middle, honey outside.
+const NEW_DEEP_FRAMES := ["honey", "brood", "brood", "brood", "brood", "brood", "brood", "honey"]
+const NEW_HIVE_DRAWN := [1, 2, 3, 4]  # a fresh swarm: 2 brood + 2 honey frames
 const HIVE_STRUCTURE := 100.0
 const MAX_HIVES := 4              # prototype: one hive per slot on the map
-const BASE_WORKER_CAP := 3        # + comb / 2
-const BASE_SOLDIER_CAP := 3       # + comb / 2
+const BASE_WORKER_CAP := 3        # + drawn brood frames
+const BASE_SOLDIER_CAP := 3       # + drawn brood frames
 const TOWERS_PER_HIVE := 2
 
 const SHUFFLE_COST := 1.0
@@ -107,6 +120,11 @@ const GUIDE := {
 		"title": "Queens, drones, and swarms",
 		"text": "A new queen flies out to mate with drones, the male bees, which do no other work. Colonies multiply by swarming: the old queen leaves with thousands of workers to find a new home.",
 		"wave_line": "Swarming is how a colony becomes two colonies.",
+	},
+	"langstroth": {
+		"title": "The Langstroth hive",
+		"text": "Most beekeepers use boxes with removable wooden frames, a design Lorenzo Langstroth patented in 1852. He noticed bees leave a gap of about a centimetre (\"bee space\") between combs, so frames spaced just right can be lifted out without tearing comb. Deep boxes at the bottom hold the brood nest. Shorter honey supers go on top, above a queen excluder whose gaps let workers through but not the bigger queen.",
+		"wave_line": "Movable frames let beekeepers check on a colony without wrecking it.",
 	},
 	"yellowjacket": {
 		"title": "Yellowjacket",

@@ -18,7 +18,7 @@ const RETURNING := [
 
 # First time each word length pays off.
 const FIRST_KIND := {
-	"comb": ["Three letters makes [b]honeycomb[/b]. More comb, more room for honey, more room for bees. Boring? Sure. So's a full pantry, till winter.", "pleased"],
+	"comb": ["Three letters draws [b]wax comb[/b] on an empty frame. Honey frames hold honey, brood frames raise more bees. Tap the hive twice to look inside. Boring? Sure. So's a full pantry, till winter.", "pleased"],
 	"worker": ["Four letters hatches a [b]worker[/b]. During a wave she'll fly out to the flowers for nectar and turn it into honey. Hardest workers in the meadow. Present company excluded.", "pleased"],
 	"soldier": ["Five or six letters gets you a [b]soldier[/b]. She stings once and that's it for her, same as real honey bees. Brave little things. Don't waste 'em.", "pleased"],
 	"tower": ["Seven letters or more? Well, well. That's a [b]Wax Cannon[/b]. Spell more long words and it gets meaner. Like me.", "pleased"],
@@ -52,6 +52,14 @@ const VARROA := [
 	["Ugh. [b]Varroa mites[/b]. Nasty little bloodsuckers ride on the workers and make 'em sick. That's real, kid. Biggest pest honey bees have got.", "alarmed"],
 	["Hit [b]Mite check[/b] before they spread. Real beekeepers check their hives for mites all the time. I check twice. Then once more.", "grumpy"],
 ]
+
+const HIVE_OPEN := [
+	["Easy, easy. Open it slow. This here's a [b]Langstroth hive[/b]: boxes stacked up, frames hangin' inside like files in a drawer.", "grumpy"],
+	["The bottom boxes are [b]deeps[/b]. Keep your [b]brood[/b] there, that's baby bees, and the colony grows. Honey frames store honey. Tap a frame to switch it.", "pleased"],
+	["Real bees keep brood in the middle and honey around the edges and on top. Smart. Smarter than some beekeepers I know.", "grumpy"],
+]
+const FIRST_SUPER := ["A [b]honey super[/b]. Shorter box, goes on top. There's a queen excluder under it, a grate she's too big to squeeze through, so it's honey only up there.", "pleased"]
+const FRAMES_FULL := ["Every frame's drawn. You want more comb, you need another box. Open the hive and add one.", "grumpy"]
 
 const SWARM_READY := ["Queen's mated. [b]Tap a glowing slot[/b] and she'll swarm there with half the workers. That's how real colonies make new ones.", "pleased"]
 

@@ -1,7 +1,8 @@
 class_name Hive
 extends Node2D
-## A wooden box hive on a fixed slot. Holds honey (health + currency) up to
-## its comb cap, has structure, and owns the soldier target for re-hatching.
+## A Langstroth hive on a fixed slot: a stack of boxes (deeps at the bottom,
+## honey supers on top), each holding frames. Drawn honey frames store honey
+## (health + currency), drawn brood frames raise the colony's bee caps.
 
 const D := preload("res://scripts/game_data.gd")
 const IsoScript := preload("res://scripts/iso.gd")
@@ -9,7 +10,7 @@ const IsoScript := preload("res://scripts/iso.gd")
 var field: Node2D
 var slot_index := 0
 var honey := D.START_HONEY
-var comb := D.START_COMB
+var boxes: Array = []        # bottom to top: {"type": "deep"/"super", "frames": [{"use", "drawn"}]}
 var structure := D.HIVE_STRUCTURE
 var nectar := 0.0            # gathered during this wave, becomes honey at wave end
 var soldier_target := 0      # soldiers earned by words; lost ones re-hatch for honey
@@ -20,16 +21,109 @@ var hit_flash := 0.0
 var bob := 0.0
 
 
+func _init() -> void:
+	setup(D.START_DRAWN)
+
+
+## Resets to a single deep with the given frame indexes drawn.
+func setup(drawn: Array) -> void:
+	boxes = [_new_box("deep")]
+	for i in D.FRAMES_PER_BOX:
+		boxes[0]["frames"][i]["use"] = D.START_FRAMES[i]
+		boxes[0]["frames"][i]["drawn"] = drawn.has(i)
+
+
+func _new_box(type: String) -> Dictionary:
+	var frames: Array = []
+	for i in D.FRAMES_PER_BOX:
+		frames.append({"use": "honey", "drawn": false})
+	return {"type": type, "frames": frames}
+
+
+func count_boxes(type: String) -> int:
+	var n := 0
+	for b in boxes:
+		if b["type"] == type:
+			n += 1
+	return n
+
+
+func can_add(type: String) -> bool:
+	return count_boxes(type) < (D.MAX_DEEPS if type == "deep" else D.MAX_SUPERS)
+
+
+## Adds a box. Deeps go on top of the other deeps, under any supers.
+func add_box(type: String) -> bool:
+	if not can_add(type):
+		return false
+	if type == "deep":
+		var box := _new_box("deep")
+		for i in D.FRAMES_PER_BOX:
+			box["frames"][i]["use"] = D.NEW_DEEP_FRAMES[i]
+		boxes.insert(count_boxes("deep"), box)
+	else:
+		boxes.append(_new_box("super"))
+	return true
+
+
+## Counts drawn frames, optionally only those used for `use`.
+func drawn_frames(use: String = "") -> int:
+	var n := 0
+	for b in boxes:
+		for f in b["frames"]:
+			if f["drawn"] and (use == "" or f["use"] == use):
+				n += 1
+	return n
+
+
+func total_frames() -> int:
+	return boxes.size() * D.FRAMES_PER_BOX
+
+
+## Draws comb on the next empty frame: bottom box first, centre frames first
+## (bees build outward from the middle). Returns [box, frame] or [] if full.
+func draw_next_frame() -> Array:
+	for bi in boxes.size():
+		var frames: Array = boxes[bi]["frames"]
+		for fi in _centre_out(frames.size()):
+			if not frames[fi]["drawn"]:
+				frames[fi]["drawn"] = true
+				return [bi, fi]
+	return []
+
+
+static func _centre_out(n: int) -> Array:
+	var out: Array = []
+	var mid := (n - 1) / 2.0
+	for i in n:
+		out.append(i)
+	out.sort_custom(func(a, b): return absf(a - mid) < absf(b - mid) or (absf(a - mid) == absf(b - mid) and a > b))
+	return out
+
+
+## Switches a deep frame between brood and honey. Supers are honey only.
+## Returns honey lost if storage shrank below what the hive holds.
+func toggle_frame(bi: int, fi: int) -> float:
+	var box: Dictionary = boxes[bi]
+	if box["type"] != "deep":
+		return 0.0
+	var f: Dictionary = box["frames"][fi]
+	f["use"] = "honey" if f["use"] == "brood" else "brood"
+	var lost := maxf(honey - cap(), 0.0)
+	honey -= lost
+	return lost
+
+
 func cap() -> float:
-	return comb * D.HONEY_PER_COMB
+	return drawn_frames("honey") * D.HONEY_PER_HONEY_FRAME + drawn_frames("brood") * D.HONEY_PER_BROOD_FRAME
 
 
 func worker_cap() -> int:
-	return D.BASE_WORKER_CAP + comb / 2
+	return D.BASE_WORKER_CAP + drawn_frames("brood")
 
 
 func soldier_cap() -> int:
-	return D.BASE_SOLDIER_CAP + comb / 2
+	return D.BASE_SOLDIER_CAP + drawn_frames("brood")
 
 
 ## Adds honey, returns how much was wasted because the comb was full.
@@ -74,12 +168,11 @@ func _process(delta: float) -> void:
 	queue_redraw()
 
 
-## Heights of the stacked boxes, bottom first.
+## Heights of the stacked boxes, bottom first: tall deeps, short supers.
 func box_heights() -> Array:
-	var n := clampi(2 + (comb - D.START_COMB) / 3, 2, 5)
 	var out: Array = []
-	for i in n:
-		out.append(20.0)
+	for b in boxes:
+		out.append(24.0 if b["type"] == "deep" else 14.0)
 	return out
 
 
@@ -105,7 +198,8 @@ func _draw() -> void:
 	var heights := box_heights()
 	for i in heights.size():
 		var bottom := top
-		top = IsoScript.box(self, top, 66, heights[i], wood if i % 2 == 0 else wood.darkened(0.05), Color(0.5, 0.33, 0.15, 0.7))
+		var c := wood if boxes[i]["type"] == "deep" else wood.lightened(0.1)
+		top = IsoScript.box(self, top, 66, heights[i], c if i % 2 == 0 else c.darkened(0.05), Color(0.5, 0.33, 0.15, 0.7))
 		# Hand-holds cut into each box's side.
 		draw_line(bottom + Vector2(-22, 2 - heights[i] * 0.55), bottom + Vector2(-12, 7 - heights[i] * 0.55), Color(0.45, 0.3, 0.12), 3)
 		draw_line(bottom + Vector2(12, 7 - heights[i] * 0.55), bottom + Vector2(22, 2 - heights[i] * 0.55), Color(0.4, 0.26, 0.1), 3)

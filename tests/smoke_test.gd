@@ -25,6 +25,18 @@ func _spell(n: int) -> void:
 		main._submit()
 
 
+## A simple keeper: when a hive's frames are all drawn, add a box (super
+## deep first, then supers) through the hive view, like a player would.
+func _manage_hives() -> void:
+	for h in main.field.alive_hives():
+		if h.drawn_frames() < h.total_frames():
+			continue
+		main.field.select_hive(h)
+		main._open_hive()
+		main._on_add_box("deep" if h.can_add("deep") else "super")
+		main._close_hive()
+
+
 func _tick() -> void:
 	frames += 1
 	if main.overlay.visible and main.phase != "over":
@@ -32,8 +44,9 @@ func _tick() -> void:
 	if main.phase == "build":
 		var st := []
 		for h in main.field.alive_hives():
-			st.append("[h%d honey %d/%d struct %d w%d s%d]" % [h.slot_index, h.honey, h.cap(), h.structure, main.field.bees_of(h, "worker"), main.field.bees_of(h, "soldier")])
+			st.append("[h%d f%d/%d honey %d/%d struct %d w%d s%d]" % [h.slot_index, h.drawn_frames(), h.total_frames(), h.honey, h.cap(), h.structure, main.field.bees_of(h, "worker"), main.field.bees_of(h, "soldier")])
 		print("before wave %d: %s" % [main.wave_index + 1, " ".join(st)])
+		_manage_hives()
 		_spell(int(OS.get_environment("SMOKE_WORDS")) if OS.get_environment("SMOKE_WORDS") != "" else 12)
 		# Also try a swarm if a queen is ready.
 		if main.field.swarm_ready:

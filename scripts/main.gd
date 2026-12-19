@@ -9,6 +9,7 @@ const FieldScript := preload("res://scripts/field.gd")
 const PanelScript := preload("res://scripts/letter_panel.gd")
 const SfxScript := preload("res://scripts/sfx.gd")
 const BrianScript := preload("res://scripts/brian.gd")
+const HiveViewScript := preload("res://scripts/hive_view.gd")
 const L := preload("res://scripts/brian_lines.gd")
 const SAVE_PATH := "user://hive_words.cfg"
 
@@ -28,16 +29,16 @@ const QUIPS := {
 }
 const RULES := (
 	"[b]Spell words to grow your colony.[/b] Every word must use the [color=#c77800]center letter[/color] and be 3+ letters long.\n\n"
-	+ "3 letters: [b]honeycomb[/b] (more honey storage)\n"
+	+ "3 letters: [b]wax comb[/b] on an empty frame (honey frames store honey, brood frames raise more bees)\n"
 	+ "4 letters: [b]worker[/b] (forages flowers, makes honey, repairs)\n"
 	+ "5-6 letters: [b]soldier[/b] (stings one predator, then dies)\n"
 	+ "7+ letters: [b]Wax Cannon[/b] tower\n"
 	+ "Pangram (all 7 letters): [b]queen[/b]. Pair her with a drone (any word with a repeated letter) to swarm to a new hive.\n\n"
 	+ "Honey is your health [i]and[/i] your money. Lose every hive and the run is over. Survive 10 waves and the black bear to win.\n\n"
-	+ "Tap a hive to choose where new bees go. Words spelled during a wave count half."
+	+ "Tap a hive to choose where new bees go. Tap it again (or [b]Open hive[/b]) to add boxes and set frames to brood or honey. Words spelled during a wave count half."
 )
 const KIND_LABEL := {
-	"comb": "Honeycomb", "worker": "Worker bee", "soldier": "Soldier bee",
+	"comb": "Wax comb", "worker": "Worker bee", "soldier": "Soldier bee",
 	"tower": "Wax Cannon", "queen": "Queen",
 }
 
@@ -85,6 +86,8 @@ var overlay_body: RichTextLabel
 var overlay_button: Button
 var overlay_action := ""
 var guide_button: Button
+var open_button: Button
+var hive_view: Control
 
 
 func _ready() -> void:
@@ -224,6 +227,12 @@ func _build_ui() -> void:
 	toast_label.add_theme_color_override("font_color", Color.WHITE)
 	toast_label.add_theme_color_override("font_outline_color", Color(0.2, 0.1, 0))
 	toast_label.add_theme_constant_override("outline_size", 8)
+	open_button = _button("Open hive", Vector2(14, FIELD_Y + 12), Vector2(160, 50), _open_hive, 20)
+	hive_view = HiveViewScript.new()
+	ui.add_child(hive_view)
+	hive_view.frame_tapped.connect(_on_frame_tapped)
+	hive_view.add_box.connect(_on_add_box)
+	hive_view.closed.connect(_close_hive)
 	brian = BrianScript.new()
 	brian.position = Vector2(10, FIELD_Y + FieldScript.SIZE.y - 186)
 	brian.size = Vector2(W - 20, 178)
@@ -379,6 +388,8 @@ func _start_wave() -> void:
 	if phase != "build":
 		return
 	phase = "wave"
+	if hive_view.visible:
+		_close_hive()
 	sfx.play("wave")
 	var wave: Dictionary = D.WAVES[wave_index]
 	field.start_wave(wave, wave_index)
@@ -581,23 +592,27 @@ func _build(kind: String, w: String) -> String:
 	tip("kind_" + kind, [L.FIRST_KIND[kind]])
 	match kind:
 		"comb":
-			if h.comb >= D.MAX_COMB:
+			var at: Array = h.draw_next_frame()
+			if at.is_empty():
 				h.add_honey(2.0)
-				return label + "comb is full, +2 honey instead"
-			h.comb += 1
-			field.float_text(h.position + Vector2(0, -70), "+1 comb", HONEY)
-			return label + "+1 honeycomb (storage %d)" % int(h.cap())
+				tip("frames_full", [L.FRAMES_FULL])
+				return label + "every frame is drawn, +2 honey. Open the hive to add a box."
+			var use: String = h.boxes[at[0]]["frames"][at[1]]["use"]
+			field.float_text(h.position + Vector2(0, -70), "+1 %s frame" % use, HONEY)
+			if use == "brood":
+				return label + "brood frame drawn (room for %d workers, %d soldiers)" % [h.worker_cap(), h.soldier_cap()]
+			return label + "honey frame drawn (storage %d)" % int(h.cap())
 		"worker":
 			if field.bees_of(h, "worker") >= h.worker_cap():
 				h.add_honey(2.0)
-				return label + "worker cap reached (%d), +2 honey. Build comb to raise it." % h.worker_cap()
+				return label + "worker cap reached (%d), +2 honey. Draw brood frames to raise it." % h.worker_cap()
 			field.spawn_bee(h, "worker")
 			field.float_text(h.position + Vector2(0, -70), "+1 worker", HONEY)
 			return label + "worker bee hatched"
 		"soldier":
 			if h.soldier_target >= h.soldier_cap():
 				h.add_honey(2.0)
-				return label + "soldier cap reached (%d), +2 honey. Build comb to raise it." % h.soldier_cap()
+				return label + "soldier cap reached (%d), +2 honey. Draw brood frames to raise it." % h.soldier_cap()
 			h.soldier_target += 1
 			field.spawn_bee(h, "soldier")
 			field.float_text(h.position + Vector2(0, -70), "+1 soldier", Color(1, 0.6, 0.2))
@@ -665,6 +680,69 @@ func _place_swarm(slot: int) -> void:
 	_refresh()
 
 
+# --- Hive boxes and frames ----------------------------------------------------------
+
+func _open_hive() -> void:
+	var h: Node2D = field.selected_hive()
+	if h == null:
+		return
+	if phase != "build":
+		toast("Never open a hive mid-attack. Wait for the build phase.", 2.0)
+		return
+	hive_view.open(h, "Hive %d" % (h.slot_index + 1))
+	# Brian talks from the empty space under the box stack while it's open.
+	brian.position.y = 770.0
+	sfx.play("tap")
+	_unlock("langstroth")
+	tip("hive_open", L.HIVE_OPEN, true)
+
+
+func _close_hive() -> void:
+	hive_view.visible = false
+	brian.position.y = FIELD_Y + FieldScript.SIZE.y - 186
+	_refresh()
+
+
+func _on_frame_tapped(bi: int, fi: int) -> void:
+	var h: Node2D = hive_view.hive
+	if h == null or not h.alive:
+		return
+	if h.boxes[bi]["type"] != "deep":
+		hive_view.flash("Supers sit above the queen excluder, so they hold honey only.")
+		sfx.play("bad")
+		return
+	var lost: float = h.toggle_frame(bi, fi)
+	var f: Dictionary = h.boxes[bi]["frames"][fi]
+	sfx.play("tap")
+	var msg := "Frame set to %s." % f["use"]
+	if not f["drawn"]:
+		msg += " Bees will build it that way when you spell a 3-letter word."
+	if lost > 0.0:
+		msg += " Less storage: %d honey spilled." % int(round(lost))
+	hive_view.flash(msg)
+	hive_view.refresh()
+	_refresh()
+
+
+func _on_add_box(type: String) -> void:
+	var h: Node2D = hive_view.hive
+	if h == null or not h.can_add(type):
+		return
+	var cost: float = D.DEEP_COST if type == "deep" else D.SUPER_COST
+	if not _spend(cost):
+		hive_view.flash("Not enough spare honey for a new box.")
+		return
+	h.add_box(type)
+	sfx.play("comb")
+	if type == "super":
+		tip("first_super", [L.FIRST_SUPER])
+		hive_view.flash("Honey super added. Spell 3-letter words to draw its frames.")
+	else:
+		hive_view.flash("Deep added. Spell 3-letter words to draw its frames.")
+	hive_view.refresh()
+	_refresh()
+
+
 func _mite_check() -> void:
 	if not _spend(D.MITE_CHECK_COST):
 		return
@@ -677,6 +755,10 @@ func _mite_check() -> void:
 
 func _unhandled_input(ev: InputEvent) -> void:
 	if ev is InputEventKey and ev.pressed and not ev.echo:
+		if hive_view.visible and not overlay.visible:
+			if ev.keycode in [KEY_ESCAPE, KEY_ENTER, KEY_KP_ENTER, KEY_SPACE]:
+				_close_hive()
+			return
 		if overlay.visible:
 			if ev.keycode == KEY_ENTER or ev.keycode == KEY_KP_ENTER or ev.keycode == KEY_SPACE:
 				_on_overlay_button()
@@ -696,7 +778,7 @@ func _unhandled_input(ev: InputEvent) -> void:
 	var pos := Vector2.INF
 	if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
 		pos = ev.position
-	if pos == Vector2.INF or overlay.visible:
+	if pos == Vector2.INF or overlay.visible or hive_view.visible:
 		return
 	var fp: Vector2 = pos - field.position
 	if fp.y < 0 or fp.y > FieldScript.SIZE.y:
@@ -706,6 +788,9 @@ func _unhandled_input(ev: InputEvent) -> void:
 		if fp.distance_to(sp) < 60.0:
 			var h: Node2D = field.hives[i]
 			if h != null and h.alive:
+				if h == field.selected_hive() and phase == "build":
+					_open_hive()
+					return
 				field.select_hive(h)
 				_refresh()
 			elif field.swarm_ready:
@@ -804,12 +889,13 @@ func _refresh() -> void:
 		wave_label.text += "\nDefend!"
 	var h: Node2D = field.selected_hive()
 	if h:
-		hive_label.text = "Selected hive: comb %d (honey %d/%d)  workers %d/%d  soldiers %d/%d  towers %d" % [
-			h.comb, int(h.honey), int(h.cap()), field.bees_of(h, "worker"), h.worker_cap(),
+		hive_label.text = "Selected hive: frames %d/%d (honey %d/%d)  workers %d/%d  soldiers %d/%d  towers %d" % [
+			h.drawn_frames(), h.total_frames(), int(h.honey), int(h.cap()), field.bees_of(h, "worker"), h.worker_cap(),
 			h.soldier_target, h.soldier_cap(), field.towers_of(h).size()]
 		if queens > 0 or drones > 0:
 			hive_label.text += "  queens %d drones %d" % [queens, drones]
 	go_button.disabled = phase != "build"
+	open_button.visible = phase == "build" and h != null
 	go_button.text = "Release wave %d" % (wave_index + 1) if phase == "build" else "Wave in progress"
 	if phase == "build" and D.WAVES[wave_index].get("boss", false):
 		go_button.text = "Face the black bear"

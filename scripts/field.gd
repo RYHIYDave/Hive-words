@@ -84,7 +84,7 @@ func reset_run() -> void:
 	varroa_active = false
 	for f in flowers:
 		f.nectar = f.MAX_NECTAR
-	found_hive(0, D.START_HONEY)
+	found_hive(0, D.START_HONEY, D.START_DRAWN)
 	select_hive(hives[0])
 
 
@@ -202,14 +202,15 @@ func empty_slots() -> Array:
 
 # --- Building ------------------------------------------------------------------
 
-func found_hive(slot: int, honey: float) -> Node2D:
+func found_hive(slot: int, honey: float, drawn: Array = D.NEW_HIVE_DRAWN) -> Node2D:
 	if hives[slot] != null and is_instance_valid(hives[slot]):
 		hives[slot].queue_free()
 	var h: Node2D = HiveScript.new()
 	h.field = self
 	h.slot_index = slot
 	h.position = SLOTS[slot]
-	h.honey = honey
+	h.setup(drawn)
+	h.honey = minf(honey, h.cap())
 	units_layer.add_child(h)
 	hives[slot] = h
 	return h
