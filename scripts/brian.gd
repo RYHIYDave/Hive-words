@@ -119,65 +119,103 @@ func _draw() -> void:
 
 
 func _draw_brian(c: Vector2) -> void:
-	var skin := Color(0.96, 0.78, 0.64)
-	var white := Color(0.97, 0.97, 0.95)
-	var khaki := Color(0.86, 0.8, 0.62)
+	var skin := Color(0.97, 0.76, 0.66)
+	var skin_shade := Color(0.9, 0.64, 0.55)
+	var hair := Color(0.82, 0.81, 0.78)
+	var hair_dark := Color(0.62, 0.61, 0.58)
+	var shirt := Color(0.9, 0.89, 0.86)
+	var shirt_dark := Color(0.74, 0.73, 0.7)
 	var ink := Color(0.15, 0.1, 0.06)
-	# Shoulders: white bee suit
-	draw_circle(c + Vector2(0, 48), 30, white)
-	draw_line(c + Vector2(-12, 34), c + Vector2(-12, 50), Color(0.8, 0.8, 0.78), 3)
-	# Face
-	draw_circle(c, 38, skin)
-	# Big white beard
-	var beard_edge := Color(0.78, 0.76, 0.72)
-	for p in [Vector2(-22, 20), Vector2(-11, 30), Vector2(0, 34), Vector2(11, 30), Vector2(22, 20), Vector2(-30, 8), Vector2(30, 8)]:
-		draw_circle(c + p, 17, beard_edge)
-	for p in [Vector2(-22, 20), Vector2(-11, 30), Vector2(0, 34), Vector2(11, 30), Vector2(22, 20), Vector2(-30, 8), Vector2(30, 8)]:
-		draw_circle(c + p, 16, white)
-	# Mouth: a grumpy frown unless pleased
-	var talking := label != null and label.visible_ratio < 1.0 and int(talk * 10.0) % 2 == 0
-	if talking:
-		draw_circle(c + Vector2(0, 16), 6, Color(0.45, 0.15, 0.12))
-	elif mood == "pleased":
-		draw_arc(c + Vector2(0, 10), 9, 0.3, PI - 0.3, 10, ink, 3)
-	elif mood == "alarmed":
-		draw_circle(c + Vector2(0, 16), 7, Color(0.45, 0.15, 0.12))
-	else:
-		draw_arc(c + Vector2(0, 22), 9, PI + 0.4, TAU - 0.4, 10, ink, 3)
-	# Bushy mustache
-	draw_circle(c + Vector2(-9, 8), 8, white)
-	draw_circle(c + Vector2(9, 8), 8, white)
-	# Nose
-	draw_circle(c + Vector2(0, 0), 7, Color(0.93, 0.6, 0.52))
-	# Eyes: squinty, or wide when alarmed; blink now and then
+	var wire := Color(0.55, 0.5, 0.45)
+	# Heather-gray henley: shoulders, a placket, three buttons, a chest pocket
+	draw_set_transform(c + Vector2(0, 56), 0, Vector2(1.35, 1))
+	draw_circle(Vector2.ZERO, 34, shirt)
+	draw_set_transform(Vector2.ZERO, 0, Vector2.ONE)
+	draw_line(c + Vector2(-14, 28), c + Vector2(-8, 34), shirt_dark, 2)
+	draw_line(c + Vector2(14, 28), c + Vector2(8, 34), shirt_dark, 2)
+	draw_rect(Rect2(c + Vector2(-3, 32), Vector2(6, 22)), shirt_dark, false, 1.5)
+	for y in [37.0, 43.0, 49.0]:
+		draw_circle(c + Vector2(0, y), 1.8, Color(0.6, 0.48, 0.3))
+	draw_rect(Rect2(c + Vector2(12, 44), Vector2(12, 10)), shirt_dark, false, 1.5)
+	# Neck
+	draw_rect(Rect2(c + Vector2(-9, 20), Vector2(18, 12)), skin_shade)
+	# Ears
+	draw_circle(c + Vector2(-33, 2), 7, skin_shade)
+	draw_circle(c + Vector2(33, 2), 7, skin_shade)
+	# Face: clean-shaven, a little long
+	draw_set_transform(c, 0, Vector2(1.0, 1.12))
+	draw_circle(Vector2.ZERO, 32, skin)
+	draw_set_transform(Vector2.ZERO, 0, Vector2.ONE)
+	# Rosy cheeks
+	draw_circle(c + Vector2(-18, 10), 6, Color(0.98, 0.58, 0.52, 0.32))
+	draw_circle(c + Vector2(18, 10), 6, Color(0.98, 0.58, 0.52, 0.32))
+	# Tousled gray hair: one swept-back mop with a ragged top edge, short over the ears
+	var top := PackedVector2Array()
+	var spikes := [Vector2(-33, -6), Vector2(-34, -18), Vector2(-29, -27), Vector2(-24, -33), Vector2(-17, -38),
+		Vector2(-10, -37), Vector2(-4, -42), Vector2(3, -39), Vector2(10, -43), Vector2(16, -38), Vector2(23, -38),
+		Vector2(27, -31), Vector2(33, -26), Vector2(34, -15), Vector2(32, -5)]
+	for p in spikes:
+		top.append(c + p)
+	# Hairline back across the forehead, a little higher at the temples
+	for p in [Vector2(27, -12), Vector2(22, -21), Vector2(12, -24), Vector2(2, -23), Vector2(-9, -25), Vector2(-20, -21), Vector2(-27, -12)]:
+		top.append(c + p)
+	draw_colored_polygon(top, hair)
+	top.append(top[0])
+	draw_polyline(top, hair_dark, 2.0, true)
+	# Comb lines and a couple of loose strands
+	for l in [[Vector2(-20, -30), Vector2(-8, -33)], [Vector2(-4, -29), Vector2(10, -35)], [Vector2(12, -28), Vector2(24, -31)]]:
+		draw_line(c + l[0], c + l[1], hair_dark, 1.5)
+	draw_line(c + Vector2(-6, -24), c + Vector2(-11, -17), hair, 3)
+	draw_line(c + Vector2(6, -24), c + Vector2(4, -18), hair, 2.5)
+	# Eyebrows: gray, low in the middle when grumpy
+	var tilt: float = 4.0 if mood == "grumpy" else (-4.0 if mood == "alarmed" else 0.0)
+	for sx in [-1.0, 1.0]:
+		draw_line(c + Vector2(19.0 * sx, -15), c + Vector2(6.0 * sx, -15 + tilt), hair_dark, 3)
+	# Eyes behind thin wire-rimmed glasses
 	var closed := fmod(blink, 3.7) < 0.12
 	for sx in [-1.0, 1.0]:
-		var e: Vector2 = c + Vector2(13.0 * sx, -10)
+		var e: Vector2 = c + Vector2(12.0 * sx, -5)
 		if closed:
-			draw_line(e + Vector2(-5, 0), e + Vector2(5, 0), ink, 2.5)
+			draw_line(e + Vector2(-4, 0), e + Vector2(4, 0), ink, 2)
 		elif mood == "alarmed":
-			draw_circle(e, 5, Color.WHITE)
-			draw_circle(e, 2.5, ink)
+			draw_circle(e, 4, Color.WHITE)
+			draw_circle(e, 2.2, ink)
 		else:
-			draw_line(e + Vector2(-5, -1), e + Vector2(5, -1), ink, 2)
-			draw_circle(e + Vector2(0, 1), 3, ink)
-		# Bushy eyebrows, angled down in the middle when grumpy
-		# Inner end low = grumpy scowl, high = alarmed.
-		var tilt: float = 5.0 if mood == "grumpy" else (-5.0 if mood == "alarmed" else 0.0)
-		draw_line(e + Vector2(10.0 * sx, -10), e + Vector2(-6.0 * sx, -10 + tilt), Color(0.6, 0.6, 0.58), 7)
-		draw_line(e + Vector2(10.0 * sx, -10), e + Vector2(-6.0 * sx, -10 + tilt), white, 5)
-	# Beekeeper hat: wide brim with a veil tucked up
-	draw_rect(Rect2(c + Vector2(-60, -40), Vector2(120, 9)), khaki)
-	draw_rect(Rect2(c + Vector2(-60, -40), Vector2(120, 9)), Color(0.6, 0.55, 0.4), false, 2)
-	draw_rect(Rect2(c + Vector2(-30, -66), Vector2(60, 28)), khaki)
-	draw_rect(Rect2(c + Vector2(-30, -66), Vector2(60, 28)), Color(0.6, 0.55, 0.4), false, 2)
-	draw_rect(Rect2(c + Vector2(-30, -46), Vector2(60, 6)), Color(0.35, 0.25, 0.12))
-	# Folded-up veil mesh on the brim
-	for i in 9:
-		var x := -52.0 + i * 13.0
-		draw_line(c + Vector2(x, -31), c + Vector2(x + 6, -25), Color(0.3, 0.3, 0.3, 0.6), 1.5)
-	# A bee resting on his hat
-	var b := c + Vector2(22, -72)
+			draw_circle(e, 2.6, ink)
+			if mood == "pleased":  # smiling eyes crinkle
+				draw_arc(e + Vector2(0, 3), 4, PI + 0.3, TAU - 0.3, 8, skin_shade, 2)
+		var lens := Rect2(e + Vector2(-9, -6), Vector2(18, 12))
+		draw_rect(lens, Color(1, 1, 1, 0.12))
+		draw_rect(lens, wire, false, 1.6)
+		draw_line(e + Vector2(9.0 * sx, -3), c + Vector2(31.0 * sx, -4), wire, 1.5)  # temple arm
+	draw_line(c + Vector2(-3, -6), c + Vector2(3, -6), wire, 1.6)  # bridge
+	# Nose
+	draw_line(c + Vector2(1, -2), c + Vector2(3, 8), skin_shade, 2.5)
+	draw_arc(c + Vector2(0, 8), 4, 0.2, PI - 0.2, 8, skin_shade, 2)
+	# Mouth
+	var talking := label != null and label.visible_ratio < 1.0 and int(talk * 10.0) % 2 == 0
+	var m := c + Vector2(0, 19)
+	if talking or mood == "alarmed":
+		draw_set_transform(m, 0, Vector2(1.3, 0.8))
+		draw_circle(Vector2.ZERO, 5, Color(0.5, 0.18, 0.15))
+		draw_set_transform(Vector2.ZERO, 0, Vector2.ONE)
+	elif mood == "pleased":
+		# Big toothy grin like the photo
+		var pts := PackedVector2Array()
+		for i in 9:
+			var a := lerpf(0.15, PI - 0.15, i / 8.0)
+			pts.append(m + Vector2(cos(a) * 11.0, sin(a) * 6.0 - 2.0))
+		draw_colored_polygon(pts, Color(1, 1, 0.97))
+		pts.append(pts[0])
+		draw_polyline(pts, Color(0.55, 0.25, 0.2), 1.8)
+	else:
+		# Grumpy: a lopsided smirk, one side turned down
+		draw_line(m + Vector2(-10, 1), m + Vector2(4, 0), Color(0.55, 0.25, 0.2), 2.5)
+		draw_line(m + Vector2(4, 0), m + Vector2(10, -3), Color(0.55, 0.25, 0.2), 2.5)
+	# His bee, perched in his hair
+	var b := c + Vector2(16, -38)
+	draw_circle(b + Vector2(-2, -5), 3, Color(1, 1, 1, 0.85))
+	draw_circle(b + Vector2(2, -5), 3, Color(1, 1, 1, 0.85))
 	draw_circle(b, 5, Color(1, 0.8, 0.15))
 	draw_line(b + Vector2(-1, -4), b + Vector2(-1, 4), ink, 1.5)
-	draw_circle(b + Vector2(-2, -6), 3, Color(1, 1, 1, 0.8))
+	draw_line(b + Vector2(2, -4), b + Vector2(2, 4), ink, 1.5)
