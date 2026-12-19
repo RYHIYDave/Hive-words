@@ -26,6 +26,9 @@ func _process(delta: float) -> void:
 
 
 func _draw() -> void:
+	draw_set_transform(Vector2(3, 19), 0, Vector2(1, 0.5))
+	draw_circle(Vector2.ZERO, 9.0, Color(0, 0, 0, 0.16))
+	draw_set_transform(Vector2.ZERO, 0, Vector2.ONE)
 	draw_line(Vector2(0, 0), Vector2(0, 18), Color(0.25, 0.55, 0.2), 3)
 	var full := nectar / MAX_NECTAR
 	var c := petal_color.lerp(Color(0.6, 0.6, 0.55), 0.6 * (1.0 - full))

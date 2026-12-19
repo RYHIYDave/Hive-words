@@ -12,6 +12,7 @@ const EnemyScript := preload("res://scripts/enemy.gd")
 const TowerScript := preload("res://scripts/tower.gd")
 const FlowerScript := preload("res://scripts/flower.gd")
 const FxScript := preload("res://scripts/fx.gd")
+const IsoScript := preload("res://scripts/iso.gd")
 
 const SIZE := Vector2(720, 660)
 # Fixed, hand-placed hive slots. Slot 0 is the starting hive.
@@ -45,6 +46,12 @@ var grass: Array = []
 func _ready() -> void:
 	rng.randomize()
 	hives.resize(SLOTS.size())
+	# The isometric lawn never changes, so it lives on its own node that is
+	# drawn once, behind the field's per-frame drawing.
+	var ground := Node2D.new()
+	ground.show_behind_parent = true
+	ground.draw.connect(_draw_ground.bind(ground))
+	add_child(ground)
 	units_layer = Node2D.new()
 	units_layer.y_sort_enabled = true
 	add_child(units_layer)
@@ -494,26 +501,43 @@ func wave_end_colony() -> Dictionary:
 
 # --- Drawing ---------------------------------------------------------------------
 
+func _draw_ground(g: Node2D) -> void:
+	g.draw_rect(Rect2(Vector2.ZERO, SIZE), Color(0.47, 0.7, 0.33))
+	# Mown-lawn diamonds on a 2:1 isometric grid.
+	var t: Vector2 = IsoScript.TILE
+	var n := int(ceil((SIZE.x + SIZE.y * 2.0) / t.x)) + 2
+	for u in range(-n, n):
+		for v in range(-n, n):
+			var c := Vector2((u - v) * t.x / 2.0, (u + v) * t.y / 2.0)
+			if c.x < -t.x or c.x > SIZE.x + t.x or c.y < -t.y or c.y > SIZE.y + t.y:
+				continue
+			var col := Color(0.56, 0.79, 0.39) if (u + v) % 2 == 0 else Color(0.5, 0.74, 0.35)
+			var poly: PackedVector2Array = IsoScript.diamond(c, t.x)
+			g.draw_colored_polygon(poly, col)
+			g.draw_polyline(PackedVector2Array([poly[3], poly[0], poly[1]]), Color(0.62, 0.84, 0.45, 0.5), 1.0)
+	for gr in grass:
+		var p: Vector2 = gr[0]
+		var sc: float = gr[1]
+		g.draw_line(p, p + Vector2(-2, -7) * sc, Color(0.36, 0.6, 0.26), 1.5)
+		g.draw_line(p, p + Vector2(2, -6) * sc, Color(0.4, 0.64, 0.28), 1.5)
+	# A hedge along the back edge gives the lawn a horizon.
+	var x := -20.0
+	var i := 0
+	while x < SIZE.x + 40:
+		IsoScript.box(g, Vector2(x, 14 + (i % 2) * 4), 56, 22 + (i % 3) * 5, Color(0.28, 0.5, 0.22))
+		x += 34
+		i += 1
+
+
 func _draw() -> void:
-	draw_rect(Rect2(Vector2.ZERO, SIZE), Color(0.53, 0.76, 0.38))
-	# Soft lighter patches give the meadow some depth.
-	draw_set_transform(Vector2(360, 330), 0, Vector2(1.6, 1))
-	draw_circle(Vector2.ZERO, 200, Color(0.6, 0.82, 0.44))
-	draw_set_transform(Vector2.ZERO, 0, Vector2.ONE)
-	for g in grass:
-		var p: Vector2 = g[0]
-		var s: float = g[1]
-		draw_line(p, p + Vector2(-2, -7) * s, Color(0.38, 0.62, 0.28), 1.5)
-		draw_line(p, p + Vector2(2, -6) * s, Color(0.42, 0.66, 0.3), 1.5)
-	# Empty hive slots: wooden stands. They glow when a queen can swarm there.
+	# Empty hive slots: cinder-block stands. They glow when a queen can swarm there.
 	var glow := 0.5 + 0.5 * sin(Time.get_ticks_msec() / 200.0)
 	for i in SLOTS.size():
 		if hives[i] != null and hives[i].alive:
 			continue
-		var p: Vector2 = SLOTS[i]
-		draw_set_transform(p + Vector2(0, 20), 0, Vector2(1, 0.4))
-		draw_circle(Vector2.ZERO, 44, Color(0.42, 0.33, 0.2, 0.45))
+		var p: Vector2 = SLOTS[i] + Vector2(0, 20)
+		IsoScript.ground_ellipse(self, p + Vector2(0, 6), 52, Color(0, 0, 0, 0.15))
 		if swarm_ready:
-			draw_arc(Vector2.ZERO, 50 + glow * 6.0, 0, TAU, 40, Color(1, 0.92, 0.3, 0.9), 5)
-		draw_set_transform(Vector2.ZERO, 0, Vector2.ONE)
-		draw_rect(Rect2(p.x - 30, p.y + 8, 60, 10), Color(0.5, 0.36, 0.2))
+			IsoScript.ground_ellipse(self, p, 58 + glow * 6.0, Color(1, 0.92, 0.3, 0.9), 4.0)
+		IsoScript.box(self, p + Vector2(-22, 0), 34, 10, Color(0.62, 0.6, 0.56))
+		IsoScript.box(self, p + Vector2(22, 0), 34, 10, Color(0.62, 0.6, 0.56))

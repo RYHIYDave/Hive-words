@@ -135,6 +135,10 @@ func _soldier(delta: float) -> void:
 func _draw() -> void:
 	var body := Color(1, 0.8, 0.15) if role == "worker" else Color(0.98, 0.62, 0.1)
 	var s := 1.0 if role == "worker" else 1.25
+	# Ground shadow: bees fly, so it sits well below them.
+	draw_set_transform(Vector2(4, 16), 0, Vector2(1, 0.5))
+	draw_circle(Vector2.ZERO, 5.0 * s, Color(0, 0, 0, 0.15))
+	draw_set_transform(Vector2.ZERO, 0, Vector2.ONE)
 	# Wings
 	var w := 0.5 + 0.5 * absf(sin(flap))
 	draw_set_transform(Vector2(-2, -5) * s, 0, Vector2(0.6, w))

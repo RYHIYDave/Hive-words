@@ -43,8 +43,17 @@ func _draw() -> void:
 	var pts := PackedVector2Array()
 	for i in 6:
 		var a := TAU * i / 6.0 + PI / 6.0
-		pts.append(Vector2(cos(a), sin(a) * 0.8) * 14.0)
-	draw_colored_polygon(pts, Color(0.98, 0.86, 0.45) if alive_hive else Color(0.6, 0.55, 0.45))
+		pts.append(Vector2(cos(a) * 14.0, sin(a) * 7.0))
+	var wax := Color(0.98, 0.86, 0.45) if alive_hive else Color(0.6, 0.55, 0.45)
+	# Extruded side so the base reads as a short wax pillar.
+	var side := PackedVector2Array()
+	for p in pts:
+		side.append(p + Vector2(0, 9))
+	for i in 6:
+		var j := (i + 1) % 6
+		if pts[i].y + pts[j].y > 0.0:
+			draw_colored_polygon(PackedVector2Array([pts[i], pts[j], side[j], side[i]]), wax.darkened(0.25 if pts[i].x + pts[j].x > 0.0 else 0.12))
+	draw_colored_polygon(pts, wax)
 	pts.append(pts[0])
 	draw_polyline(pts, Color(0.7, 0.5, 0.15), 2.0)
 	var tip := aim * (16.0 - recoil * 5.0)
