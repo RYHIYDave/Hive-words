@@ -14,10 +14,11 @@ var boxes: Array = []        # bottom to top: {"type": "deep"/"super", "frames":
 var structure := D.HIVE_STRUCTURE
 var nectar := 0.0            # gathered during this wave, becomes honey at wave end
 var soldier_target := 0      # soldiers earned by words; lost ones re-hatch for honey
+var young := 0               # young bees (3-letter words): become guards at the next dawn
 var upgrades := {}           # shop items installed on this hive (ant_moat, ...)
 var trap_timer := 0.0
 var laying := 1.0           # how well her queen lays (1 = well mated); a slow layer re-hatches slower
-var nurses := 0              # nurse bees (6-letter words): speed up and pay for re-hatching
+var nurses := 0              # nurse bees (5-letter words): speed up and pay for re-hatching
 var rehatch_timer := 0.0
 var selected := false
 var alive := true

@@ -19,10 +19,11 @@ const RETURNING := [
 
 # First time each word length pays off.
 const FIRST_KIND := {
-	"comb": ["Three letters draws [b]wax comb[/b] on an empty frame. Honey frames hold honey, brood frames raise more bees. Tap the hive twice to look inside. Boring? Sure. So's a full pantry, till winter.", "teaching"],
-	"worker": ["Five letters gets you a [b]forager[/b], an old hand among the workers. Come daytime she'll fly out to the flowers for nectar and turn it into honey. Hardest workers in the meadow. Present company excluded.", "wink"],
-	"soldier": ["Four letters gets you a [b]guard bee[/b]. No such thing as a soldier bee, they're all workers. The older girls take guard duty at the entrance. She stings once and that's it for her. Don't waste 'em.", "stern"],
-	"nurse": ["Six letters? That's a [b]nurse bee[/b]. Young workers feed the babies in the brood frames. More nurses, more guards hatchin' back after a fight. And they don't eat my honey doin' it.", "warm"],
+	"comb": ["Six letters draws [b]wax comb[/b] on an empty frame. You won't need it till the frames you've got fill up, but then you'll want it bad. Honey frames hold honey, brood frames make room for more bees.", "teaching"],
+	"worker": ["Four letters gets you a [b]forager[/b], an old hand among the workers. Come daytime she'll fly out to the flowers for nectar and turn it into honey. Hardest workers in the meadow. Present company excluded.", "wink"],
+	"young": ["Three letters raises a [b]young bee[/b]. Give her till mornin' and she'll be old enough to guard the door. Want guards today? Spell longer.", "teaching"],
+	"soldier": ["A [b]guard bee[/b]. No such thing as a soldier bee, they're all workers. The older girls take guard duty at the entrance. She stings once and that's it for her. Don't waste 'em.", "stern"],
+	"nurse": ["Five letters raises a [b]nurse bee[/b]. Youngest workers in the hive, and they feed the babies in the brood frames. More nurses, more guards hatchin' back after a fight.", "warm"],
 	"flower": ["Seven letters plants a [b]flower[/b]. Real honey plants, mind you. Tap an open patch of meadow. Closer nectar, shorter trips, more honey.", "nostalgic"],
 	"tower": ["Eight letters or more? Well, well. That's a [b]Wax Cannon[/b]. Spell more long words and it gets meaner. Like me.", "mischief"],
 	"queen": ["A [b]pangram[/b]! All seven letters! That's a new [b]queen[/b]. Now we can [b]split[/b] the hive and start a whole new colony.", "excited"],
@@ -32,8 +33,8 @@ const RELEASE_PROMPT := ["Every bee you raise eats honey. Can't make more by sta
 
 # First-morning walkthrough. Brian nudges, but never gives away a word.
 const TUT_SPELL := "Start down there with the letters. Tap 'em to make [b]any three-letter word[/b], and it has to use the [b]gold one in the middle[/b]. Then hit [b]Enter[/b]."
-const TUT_SOLDIER := "See that? Three letters drew a frame of [b]wax comb[/b] in the hive. Comb holds honey. Now [b]any four-letter word[/b] makes a [b]guard bee[/b] to protect it. Center letter, same as before."
-const TUT_HIVE := "Tap your hive any time to see its honey and bees. Five letters make workers, six make nurses. The girls are already out foragin'. Tap [b]Open hive[/b] up top and have a look inside."
+const TUT_SOLDIER := "See that? Three letters raised a [b]young bee[/b]. By tomorrow mornin' she'll be guardin' the door. Now [b]any four-letter word[/b] makes a [b]forager[/b] to fetch nectar today. Center letter, same as before."
+const TUT_HIVE := "Tap your hive any time to see its honey, bees and frames. Five letters make nurses. Six draws new comb, once the frames fill up. The girls are already out foragin'. Tap [b]Open hive[/b] up top and have a look inside."
 const TUT_INHIVE := "Tap a box to pull out a frame. Brown tacks are brood, gold tacks are honey. Close the hive when you've had your look."
 const TUT_DAY := "See a red [b]![/b] at the edge? Trouble's comin' from there. Guards handle it, you keep spellin'. Seven letters plants a flower. That's the whole job. Go on."
 
@@ -53,7 +54,7 @@ const FIRST_ENEMY := {
 	"bear": ["Told ya. [b]BEAR[/b]. She eats honey AND smashes boxes. Every guard, every cannon, every word you got. Now!", "alarmed"],
 }
 
-const FIRST_STEAL := ["Hey! That's OUR honey! Guard bees stop thieves best. Get a few more four-letter words in there.", "angry"]
+const FIRST_STEAL := ["Hey! That's OUR honey! Guard bees stop thieves best. Three-letter words grow guards by mornin'. Spell plenty.", "angry"]
 const LOW_HONEY := ["Honey's runnin' low. Remember, honey's your hive's health too. Spell some short words and quit spendin'.", "worried"]
 const HIVE_FALLEN := ["We lost a hive. Happens to the best of us. Keep the others standing.", "sad"]
 

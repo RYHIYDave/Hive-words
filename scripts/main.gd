@@ -16,6 +16,7 @@ const WordsViewScript := preload("res://scripts/words_view.gd")
 const L := preload("res://scripts/brian_lines.gd")
 const PointerScript := preload("res://scripts/pointer.gd")
 const FlyIconScript := preload("res://scripts/fly_icon.gd")
+const HiveGaugeScript := preload("res://scripts/hive_gauge.gd")
 const SAVE_PATH := "user://hive_words.cfg"
 
 const W := 720.0
@@ -34,18 +35,18 @@ const QUIPS := {
 }
 const RULES := (
 	"[b]Spell words to grow your colony.[/b] Every word must use the [color=#c77800]center letter[/color] and be 3+ letters long.\n\n"
-	+ "3 letters: [b]wax comb[/b] on an empty frame (honey frames store honey, brood frames raise more bees)\n"
-	+ "4 letters: [b]guard bee[/b] (an older worker on guard duty: stings one predator, then dies)\n"
-	+ "5 letters: [b]worker[/b] (forages flowers, makes honey, repairs)\n"
-	+ "6 letters: [b]nurse bee[/b] (raises brood: fallen guards re-hatch faster, and free between waves)\n"
-	+ "7+ letters: [b]Wax Cannon[/b] tower\n"
+	+ "3 letters: [b]young bee[/b] (grows into a guard by the next morning; guards sting one predator, then die)\n"
+	+ "4 letters: [b]forager[/b] (a worker who fetches nectar and makes honey)\n"
+	+ "5 letters: [b]nurse bee[/b] (raises brood: fallen guards re-hatch faster, and free between waves)\n"
+	+ "6 letters: [b]wax comb[/b] on an empty frame, for when the frames fill up\n"
+	+ "7 letters: a [b]flower[/b] to plant.  8+ letters: [b]Wax Cannon[/b]\n"
 	+ "Pangram (all 7 letters): a new [b]queen[/b]. Tap an empty stand to split the hive: she moves in with frames of brood and honey from the selected hive. Words with a repeated letter raise [b]drones[/b]: she mates with up to 3 of them, and the more she meets, the faster she lays.\n\n"
 	+ "Honey is your health [i]and[/i] your money. Lose every hive and the run is over. Survive 10 waves and the black bear to win.\n\n"
 	+ "Tap a hive to choose where new bees go. Tap it again (or [b]Open hive[/b]) to set frames to brood or honey. Between waves, the [b]Shop[/b] sells honey and buys boxes, medicine and gear. Words spelled during a wave count half."
 )
 const KIND_LABEL := {
 	"comb": "Wax comb", "worker": "Forager bee", "soldier": "Guard bee", "flower": "Flower",
-	"tower": "Wax Cannon", "queen": "Queen", "nurse": "Nurse bee",
+	"tower": "Wax Cannon", "queen": "Queen", "nurse": "Nurse bee", "young": "Young bee",
 }
 
 var rng := RandomNumberGenerator.new()
@@ -87,6 +88,7 @@ var result_label: Label
 var paid := 0.0
 var fitted := {}
 var hive_label: RichTextLabel
+var hive_gauge: Control
 var hive_card: PanelContainer
 var recent_label: Label
 ## The hive card shows for a few seconds after tapping a hive, and while a
@@ -305,7 +307,13 @@ func _build_ui() -> void:
 	hive_label.add_theme_font_size_override("normal_font_size", 16)
 	hive_label.add_theme_font_size_override("bold_font_size", 16)
 	hive_label.add_theme_color_override("default_color", Color(1, 0.95, 0.82))
-	hive_card.add_child(hive_label)
+	var card_box := VBoxContainer.new()
+	card_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	card_box.add_theme_constant_override("separation", 4)
+	card_box.add_child(hive_label)
+	hive_gauge = HiveGaugeScript.new()
+	card_box.add_child(hive_gauge)
+	hive_card.add_child(card_box)
 	ui.add_child(hive_card)
 	goal_label = _label("", Vector2(184, FIELD_Y + 8), Vector2(W - 184 - 200, 66), 17, HORIZONTAL_ALIGNMENT_CENTER)
 	goal_label.add_theme_color_override("font_color", Color.WHITE)
@@ -510,7 +518,7 @@ func _tut_event(ev: String) -> void:
 			_tutorial("day")
 			tut_step = ""
 			field.hold_spawns = false
-			for id in ["tutorial", "kind_comb", "kind_soldier", "release", "dawn_timer"]:
+			for id in ["tutorial", "kind_young", "kind_worker", "release", "dawn_timer"]:
 				tips_seen[id] = true
 			_save_tips()
 
@@ -684,6 +692,7 @@ func _begin_build() -> void:
 ## Early morning: a short, timed window for hive work and the shop.
 func _start_dawn() -> void:
 	dawn_left = D.DAWN_TIME
+	_grow_young()
 	tip("dawn_timer", [L.DAWN_TIMER])
 	_set_light(DAWN)
 	_pick_goals()
@@ -1005,7 +1014,7 @@ func _submit() -> void:
 	_goal_progress("words", words_this_wave)
 	_goal_progress("long", 1 if best_len_today >= _goal_need("long") else 0)
 	_goal_progress("combo", best_combo_today)
-	if kind in ["worker", "soldier", "nurse"]:
+	if kind in ["worker", "soldier", "nurse", "young"]:
 		_unlock("age_jobs")
 		_goal_progress("bees", 1, false)
 	if PuzzleScript.gives_drone(w):
@@ -1060,17 +1069,21 @@ func _build(kind: String, w: String) -> String:
 				h.add_honey(paid)
 				tip("frames_full", [L.FRAMES_FULL])
 				return label + "every frame is drawn, honey refunded. Buy a box in the shop."
-			var use: String = h.boxes[at[0]]["frames"][at[1]]["use"]
-			field.float_text(h.position + Vector2(0, -70), "+1 %s frame" % use, HONEY)
-			if use == "brood":
-				return ""
+			_card_pop("comb", at)
 			return ""
 		"worker":
 			if field.bees_of(h, "worker") >= h.worker_cap():
 				h.add_honey(paid)
 				return label + "no room for more foragers (%d), honey refunded. Draw brood frames." % h.worker_cap()
 			field.spawn_bee(h, "worker")
-			field.float_text(h.position + Vector2(0, -70), "+1 worker", HONEY)
+			_card_pop("worker")
+			return ""
+		"young":
+			if h.soldier_target + h.young >= h.soldier_cap():
+				h.add_honey(paid)
+				return label + "no room for more guards (%d), honey refunded. Draw brood frames." % h.soldier_cap()
+			h.young += 1
+			_card_pop("young")
 			return ""
 		"soldier":
 			if h.soldier_target >= h.soldier_cap():
@@ -1078,7 +1091,7 @@ func _build(kind: String, w: String) -> String:
 				return label + "no room for more guards (%d), honey refunded. Draw brood frames." % h.soldier_cap()
 			h.soldier_target += 1
 			field.spawn_bee(h, "soldier")
-			field.float_text(h.position + Vector2(0, -70), "+1 guard", Color(1, 0.6, 0.2))
+			_card_pop("soldier")
 			return ""
 		"nurse":
 			if h.nurses >= h.nurse_cap():
@@ -1086,7 +1099,7 @@ func _build(kind: String, w: String) -> String:
 				return label + "no room for more nurses (%d), honey refunded. Draw brood frames." % h.nurse_cap()
 			h.nurses += 1
 			_unlock("nurse")
-			field.float_text(h.position + Vector2(0, -70), "+1 nurse", Color(1, 0.85, 0.9))
+			_card_pop("nurse")
 			return ""
 		"flower":
 			pending_flowers += 1
@@ -1105,6 +1118,27 @@ func _build(kind: String, w: String) -> String:
 			toast("Pangram! A new queen is born.", 2.5)
 			return label + "pangram! " + _try_mate()
 	return label
+
+
+## Overnight, yesterday's young bees grow up and take guard duty.
+func _grow_young() -> void:
+	var grown := 0
+	for h in field.alive_hives():
+		var n: int = mini(h.young, h.soldier_cap() - h.soldier_target)
+		for i in n:
+			h.soldier_target += 1
+			field.spawn_bee(h, "soldier")
+		grown += h.young
+		h.young = 0
+	if grown > 0:
+		tip("kind_soldier", [L.FIRST_KIND["soldier"]])
+		toast("%d young bee%s grew up overnight and took guard duty." % [grown, "" if grown == 1 else "s"], 3.0)
+
+
+## Keeps the hive card up for a moment so the new bee or frame pops in on it.
+func _card_pop(kind: String, at: Array = []) -> void:
+	hive_gauge.pop(kind, at)
+	card_time = maxf(card_time, 1.6)
 
 
 ## A new queen (pangram) lets the player split a hive into an empty slot.
@@ -1631,18 +1665,15 @@ func _refresh() -> void:
 		var pk := _preview_kind()
 		var GOLD := "[color=#ffd23f][b]"
 		var END := "[/b][/color]"
-		var fo := "%d/%d" % [field.bees_of(h, "worker"), h.worker_cap()]
-		var gu := "%d/%d" % [h.soldier_target, h.soldier_cap()]
-		var nu := "%d" % h.nurses
-		if pk == "worker" and field.bees_of(h, "worker") < h.worker_cap():
-			fo = GOLD + "%d>%d" % [field.bees_of(h, "worker"), field.bees_of(h, "worker") + 1] + END + "/%d" % h.worker_cap()
-		elif pk == "soldier" and h.soldier_target < h.soldier_cap():
-			gu = GOLD + "%d>%d" % [h.soldier_target, h.soldier_target + 1] + END + "/%d" % h.soldier_cap()
-		elif pk == "nurse" and h.nurses < h.nurse_cap():
-			nu = GOLD + "%d>%d" % [h.nurses, h.nurses + 1] + END
+		hive_gauge.show_hive(h, {
+			"soldier": [h.soldier_target, h.soldier_cap(), h.young],
+			"worker": [field.bees_of(h, "worker"), h.worker_cap()],
+			"nurse": [h.nurses, h.nurse_cap()],
+		}, pk)
 		var t := "[center]Hive %d   Honey %d/%d" % [h.slot_index + 1, int(h.honey), int(h.cap())]
-		t += "\nForagers %s   Guards %s   Nurses %s" % [fo, gu, nu]
-		var what := {"comb": "+1 frame of wax comb", "flower": "+1 flower to plant", "tower": "+1 Wax Cannon", "queen": "a new queen?"}
+		if h.young > 0:
+			t += "\n[color=#ffe6a8]%d young bee%s: guard%s by morning[/color]" % [h.young, "" if h.young == 1 else "s", "" if h.young == 1 else "s"]
+		var what := {"flower": "+1 flower to plant", "tower": "+1 Wax Cannon", "queen": "a new queen?"}
 		if what.has(pk):
 			t += "\n" + GOLD + what[pk] + END
 		if pk != "":
