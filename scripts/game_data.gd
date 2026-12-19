@@ -10,6 +10,12 @@ const START_HONEY := 30.0
 # draws out wax comb on the next empty frame.
 const FRAMES_PER_BOX := 8
 const HONEY_PER_HONEY_FRAME := 10.0   # storage from a drawn honey frame
+const HARVEST_PRICE := 2          # $ per honey from a harvested capped frame (market pays $1)
+const HONEY_BOUND := 0.95         # this full, the queen has nowhere to lay
+const BEETLE_CHANCE := 0.3        # per hive each dawn from BEETLE_DAY on, if none yet
+const BEETLE_DAY := 3
+const BEETLE_DRAIN := 0.12        # honey per second each beetle frame spoils in daytime
+const BEETLE_COST := 2.0          # honey to squash and trap them
 const HONEY_PER_BROOD_FRAME := 5.0    # brood frames keep a honey arc on top
 const MAX_DEEPS := 2
 const MAX_SUPERS := 2
@@ -188,6 +194,16 @@ const GUIDE := {
 		"title": "Royal jelly and queen cells",
 		"text": "Any fertilized egg can become a queen. Nurse bees build a big, peanut-shaped cell hanging off the comb and flood the larva with royal jelly, a rich food from glands in their heads. Fed only that, she grows into a queen in about 16 days instead of a worker in 21. Beekeepers watch for capped queen cells: it means the colony is about to swarm, so they split the hive first.",
 		"wave_line": "A larva fed only royal jelly becomes a queen.",
+	},
+	"beetle": {
+		"title": "Small hive beetles",
+		"text": "Small hive beetles are dark, flat beetles from Africa that now live in many beehives worldwide. Their larvae tunnel through honey comb and make the honey ferment and run out of the cells (\"slime out\"). Strong colonies chase them into corners. Beekeepers use oil traps between frames and keep colonies strong.",
+		"wave_line": "Beetle larvae spoil honey; strong colonies keep them in check.",
+	},
+	"harvest": {
+		"title": "Harvesting honey",
+		"text": "Beekeepers take only capped honey: the wax caps mean the bees have dried the nectar to under about 18% water, so it won't ferment. A crowded, honey-bound hive has no empty cells for the queen to lay in, which can push the colony to swarm, so taking full frames helps the bees too. Good beekeepers always leave enough honey for the bees to get through winter.",
+		"wave_line": "Only capped honey is ready to harvest.",
 	},
 	"langstroth": {
 		"title": "The Langstroth hive",

@@ -50,11 +50,38 @@ func _init() -> void:
 	h.age_queen_cells()
 	var hives_before: int = main.field.alive_hives().size()
 	main._open_hive()
-	main._on_frame_tapped(at[0], at[1])
+	main._on_frame_action(at[0], at[1], "split")
 	expect(main.field.swarm_ready, "tapping a capped queen cell readies a split")
 	expect(not main.hive_view.visible, "the hive closes so you can pick a stand")
 	main._place_swarm(main.field.empty_slots()[0])
 	expect(main.field.alive_hives().size() == hives_before + 1, "the split makes a new hive")
 	expect(h.queen_cells().is_empty(), "the queen-cell frame moved to the new hive")
+	# Harvest: a full hive sells a capped frame for cash; honey-bound blocks new bees.
+	var hh: Node2D = main.field.hives[0]
+	for i in 4:
+		hh.draw_next_frame()
+	for bi in hh.boxes.size():
+		for f in hh.boxes[bi]["frames"]:
+			if f["drawn"] and not f.has("qcell"):
+				f["use"] = "honey"
+	hh.honey = hh.cap()
+	expect(hh.honey_bound() and hh.cues().has("honey"), "a full hive is honey-bound and shows a jar")
+	var cash0: int = main.cash
+	main.field.select_hive(hh)
+	main._open_hive()
+	var hf: Array = []
+	for bi in hh.boxes.size():
+		for fi in hh.boxes[bi]["frames"].size():
+			if hf.is_empty() and hh.can_harvest(bi, fi):
+				hf = [bi, fi]
+	expect(not hf.is_empty(), "a capped honey frame can be harvested")
+	main._on_frame_action(hf[0], hf[1], "harvest")
+	expect(main.cash > cash0 and not hh.honey_bound(), "harvest pays cash and frees room")
+	# Beetles: squash them from the frame.
+	expect(hh.add_beetles() and hh.cues().has("beetles"), "beetles move in and show a bug")
+	var bf: Array = hh.beetle_frames()[0]
+	main._on_frame_action(bf[0], bf[1], "beetles")
+	expect(hh.beetle_frames().is_empty(), "squashed")
+	main._close_hive()
 	print("%d failures" % fails)
 	quit(1 if fails > 0 else 0)

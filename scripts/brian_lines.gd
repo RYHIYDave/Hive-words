@@ -65,7 +65,7 @@ const WAVE_ONE_DONE := [
 
 const VARROA := [
 	["Ugh. [b]Varroa mites[/b]. Nasty little bloodsuckers ride on the workers and make 'em sick. That's real, kid. Biggest pest honey bees have got.", "nervous"],
-	["Hit [b]Mite check[/b] before they spread. Real beekeepers check their hives for mites all the time. I check twice. Then once more.", "determined"],
+	["When the critters clear off, open the hive, pull a [b]brood frame[/b] and do a [b]mite check[/b] before they spread. Real beekeepers check their hives for mites all the time. I check twice. Then once more.", "determined"],
 ]
 
 const HIVE_OPEN := [
@@ -87,3 +87,7 @@ const SPLIT_DONE := ["There. New queen, her own brood, a little honey to get by.
 
 const WIN := ["Well I'll be. You ran off a bear with a dictionary. ...I suppose you can come back tomorrow.", "laughing"]
 const LOSE := ["Hmph. Bees don't quit, and neither do beekeepers. Dust yourself off and try again.", "determined"]
+
+const HARVEST := ["Now that's capped honey. Wax caps mean it's dry enough to keep. Take what they can spare, and sell it. Never take their last frame, though. They gotta eat too.", "proud"]
+const HONEY_BOUND := ["Hive's [b]honey-bound[/b]. Every cell's full of honey, so the queen's got nowhere to lay. Open her up and [b]harvest[/b] a capped frame. Look for the jar.", "exasperated"]
+const BEETLES := ["See that bug over the hive? [b]Small hive beetles[/b]. Their grubs slime the honey till it runs out the door. Open up, find the frame, squash 'em.", "angry"]

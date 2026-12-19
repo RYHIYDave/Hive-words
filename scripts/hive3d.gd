@@ -123,6 +123,8 @@ func build(h: Node2D, info: Dictionary) -> void:
 	strength = info
 	inspected = -1
 	busy = false
+	hovered = -1
+	pending_pick = -1
 	for c in stack.get_children():
 		c.queue_free()
 	frames.clear()
@@ -376,6 +378,50 @@ func tap(pos: Vector2) -> bool:
 	return false
 
 
+## Index into `frames` of a box/frame, or -1.
+func index_of(bi: int, fi: int) -> int:
+	for i in frames.size():
+		if frames[i]["box"] == bi and frames[i]["frame"] == fi:
+			return i
+	return -1
+
+
+var pending_pick := -1
+var hovered := -1
+
+
+## While a finger slides along the frame tabs, the frame under it lifts a
+## little out of the box so you can see which one you're on.
+func hover(bi: int, fi: int) -> void:
+	var i := index_of(bi, fi) if bi >= 0 else -1
+	if i == hovered or busy or inspected >= 0:
+		return
+	for k in [hovered, i]:
+		if k < 0:
+			continue
+		var fr: Dictionary = frames[k]
+		var tr: Transform3D = fr["home"]
+		if k == i:
+			tr.origin.y += fr["h"] * 0.35
+		create_tween().tween_property(fr["node"], "transform", tr, 0.12)
+	hovered = i
+
+
+## Pulls this frame out, putting back any frame already in your hands first.
+func pick(bi: int, fi: int) -> void:
+	var i := index_of(bi, fi)
+	if i < 0 or busy:
+		return
+	hovered = -1
+	if inspected == i:
+		return
+	if inspected >= 0:
+		pending_pick = i
+		put_back()
+		return
+	pull_out(i)
+
+
 func pull_out(i: int) -> void:
 	inspected = i
 	busy = true
@@ -416,7 +462,11 @@ func put_back() -> void:
 	t.tween_callback(func():
 		busy = false
 		_clear_face_bees(n)
-		frame_returned.emit())
+		frame_returned.emit()
+		if pending_pick >= 0:
+			var p := pending_pick
+			pending_pick = -1
+			pull_out(p))
 
 
 ## While you hold a frame, the rest of the hive steps out of the way.

@@ -299,6 +299,7 @@ func _build_ui() -> void:
 	hive_view = HiveViewScript.new()
 	ui.add_child(hive_view)
 	hive_view.frame_tapped.connect(_on_frame_tapped)
+	hive_view.frame_action.connect(_on_frame_action)
 	hive_view.add_box.connect(_on_add_box)
 	hive_view.closed.connect(_close_hive)
 	shop_button = _wood_button(_button("Shop", Vector2(W - 134, FIELD_Y + 12), Vector2(120, 50), _open_shop, 20))
@@ -720,6 +721,11 @@ func _start_dawn() -> void:
 	dawn_left = D.DAWN_TIME
 	_grow_young()
 	_age_queen_cells()
+	if wave_index + 1 >= D.BEETLE_DAY:
+		for h in field.alive_hives():
+			if h.beetle_frames().is_empty() and randf() < D.BEETLE_CHANCE and h.add_beetles():
+				_unlock("beetle")
+				tip("beetles", [L.BEETLES])
 	tip("dawn_timer", [L.DAWN_TIMER])
 	_set_light(DAWN)
 	_pick_goals()
@@ -1109,6 +1115,10 @@ func _build(kind: String, w: String) -> String:
 			_card_pop("worker")
 			return ""
 		"young":
+			if h.honey_bound():
+				h.add_honey(paid)
+				tip("honey_bound", [L.HONEY_BOUND])
+				return label + "honey-bound: the queen has no empty cells to lay in. Harvest a honey frame."
 			if h.soldier_target + h.young >= h.soldier_cap():
 				h.add_honey(paid)
 				return label + "no room for more guards (%d), honey refunded. Draw brood frames." % h.soldier_cap()
@@ -1341,8 +1351,8 @@ func _open_hive() -> void:
 	hive_view.open(h, "Hive %d" % (h.slot_index + 1), {
 		"workers": field.bees_of(h, "worker"), "soldiers": field.bees_of(h, "soldier"),
 		"nurses": h.nurses, "drones": drones})
-	# Brian talks from the empty space under the box stack while it's open.
-	brian.position.y = 770.0
+	# Brian talks over the top of the 3D view while the hive is open.
+	brian.position.y = 240.0
 	sfx.play("tap")
 	_unlock("langstroth")
 	if tut_step == "hive":
@@ -1367,22 +1377,9 @@ func _on_frame_tapped(bi: int, fi: int) -> void:
 		hive_view.flash("Supers sit above the queen excluder, so they hold honey only.")
 		sfx.play("bad")
 		return
-	var qf: Dictionary = h.boxes[bi]["frames"][fi]
-	if qf.has("qcell"):
-		if qf["qcell"] != "capped":
-			hive_view.flash("The queen cell is still open, full of royal jelly. The bees cap it overnight. Split tomorrow.")
-			sfx.play("bad")
-			return
-		if field.empty_slots().is_empty() or field.alive_hives().size() >= D.MAX_HIVES:
-			hive_view.flash("No empty stand for a new hive.")
-			sfx.play("bad")
-			return
-		split_from = [h, bi, fi]
-		field.select_hive(h)
-		field.swarm_ready = true
-		_close_hive()
-		tip("swarm", [L.SWARM_READY])
-		toast("Tap a glowing stand to start the new hive.", 3.0)
+	if h.boxes[bi]["frames"][fi].has("qcell"):
+		hive_view.flash("Leave the queen cell's frame as brood. The bees cap the cell overnight.")
+		sfx.play("bad")
 		return
 	var lost: float = h.toggle_frame(bi, fi)
 	var f: Dictionary = h.boxes[bi]["frames"][fi]
@@ -1394,6 +1391,57 @@ func _on_frame_tapped(bi: int, fi: int) -> void:
 		msg += " Less storage: %d honey spilled." % int(round(lost))
 	hive_view.frame_changed()
 	hive_view.flash(msg)
+	_refresh()
+
+
+## The held frame's special job (see hive_view._action_for).
+func _on_frame_action(bi: int, fi: int, kind: String) -> void:
+	var h: Node2D = hive_view.hive
+	if h == null or not h.alive:
+		return
+	match kind:
+		"split":
+			if field.empty_slots().is_empty() or field.alive_hives().size() >= D.MAX_HIVES:
+				hive_view.flash("No empty stand for a new hive.")
+				sfx.play("bad")
+				return
+			split_from = [h, bi, fi]
+			field.select_hive(h)
+			field.swarm_ready = true
+			_close_hive()
+			tip("swarm", [L.SWARM_READY])
+			toast("Tap a glowing stand to start the new hive.", 3.0)
+			return
+		"harvest":
+			var amount: float = minf(h.honey, D.HONEY_PER_HONEY_FRAME)
+			var got: int = int(amount) * D.HARVEST_PRICE
+			h.honey -= float(int(amount))
+			cash += got
+			sfx.play("comb")
+			_unlock("harvest")
+			tip("harvest", [L.HARVEST])
+			hive_view.flash("Harvested %d honey of capped comb: +$%d. The bees get the empty comb back to refill." % [int(amount), got])
+			field.float_text(h.position + Vector2(0, -80), "+$%d" % got, Color(0.6, 1, 0.5), 26)
+		"beetles":
+			if h.honey < D.BEETLE_COST:
+				hive_view.flash("Need %d honey for the beetle trap." % int(D.BEETLE_COST))
+				sfx.play("bad")
+				return
+			h.honey -= D.BEETLE_COST
+			h.boxes[bi]["frames"][fi].erase("pest")
+			sfx.play("hit")
+			hive_view.flash("Squashed! An oil trap between the frames catches the stragglers.")
+		"mites":
+			if h.honey < D.MITE_CHECK_COST:
+				hive_view.flash("Need %d honey for a mite check." % int(D.MITE_CHECK_COST))
+				sfx.play("bad")
+				return
+			h.honey -= D.MITE_CHECK_COST
+			var n: int = field.clear_mites()
+			h.mites = false
+			sfx.play("comb")
+			hive_view.flash("Mite check done: %d workers cleaned. Real beekeepers count mites with a sugar roll, then treat." % n)
+	hive_view.frame_changed()
 	_refresh()
 
 
@@ -1650,7 +1698,7 @@ func _on_field_event(kind: String, data: Dictionary) -> void:
 		"varroa_arrived":
 			tip("varroa", L.VARROA, true)
 			_unlock("varroa")
-			toast("Varroa mites! Infested workers weaken. Use a mite check.", 3.5)
+			toast("Varroa mites! Open the hive and check a brood frame.", 3.5)
 		"mites_blocked":
 			toast("The mite treatment worked: no varroa this wave.", 3.0)
 		"nectar":
@@ -1744,6 +1792,7 @@ func _close_words() -> void:
 func _refresh() -> void:
 	if words_button and puzzle:
 		words_button.text = "Words %d/%d" % [puzzle.found_this_wave.size(), puzzle.words.size()]
+		words_button.visible = not (hive_view.visible or shop_view.visible or words_view.visible)
 	honey_label.text = "Honey %d  $%d" % [int(field.total_honey()), cash]
 	wave_label.text = "%s, day %d / %d" % [D.SEASON, mini(wave_index + 1, D.WAVES.size()), D.WAVES.size()]
 	if phase == "build":
@@ -1814,7 +1863,18 @@ func _process(delta: float) -> void:
 			dawn_left = 0.0
 			_start_wave()
 	if phase == "wave":
-		mite_button.visible = field.mite_count() > 0
+		# Mite checks happen inside the hive now; the hive shows a mite bubble.
+		for h in field.alive_hives():
+			h.mites = false
+		for b in field.bees:
+			if is_instance_valid(b) and b.mites and not b.dead and is_instance_valid(b.hive):
+				b.hive.mites = true
+		# Small hive beetle larvae spoil honey through the day.
+		if not field.hold_spawns:
+			for h in field.alive_hives():
+				var nb: int = h.beetle_frames().size()
+				if nb > 0:
+					h.honey = maxf(h.honey - D.BEETLE_DRAIN * nb * delta, 0.0)
 		var cap := 0.0
 		for h in field.alive_hives():
 			cap += h.cap()

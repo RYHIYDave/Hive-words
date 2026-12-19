@@ -14,6 +14,7 @@ var boxes: Array = []        # bottom to top: {"type": "deep"/"super", "frames":
 var structure := D.HIVE_STRUCTURE
 var nectar := 0.0            # gathered during this wave, becomes honey at wave end
 var soldier_target := 0      # soldiers earned by words; lost ones re-hatch for honey
+var mites := false           # set by main: some of this hive's bees carry varroa
 var young := 0               # new bees (3-letter words): nurse today, become guards at the next dawn
 var upgrades := {}           # shop items installed on this hive (ant_moat, ...)
 var trap_timer := 0.0
@@ -221,7 +222,7 @@ func nurse_cap() -> int:
 
 ## Seconds between soldier re-hatches during a wave; each nurse speeds it up.
 func rehatch_interval() -> float:
-	return D.REHATCH_INTERVAL / ((1.0 + D.NURSE_SPEEDUP * (nurses + young)) * laying)
+	return D.REHATCH_INTERVAL / ((1.0 + D.NURSE_SPEEDUP * (nurses + young)) * laying * (0.5 if honey_bound() else 1.0))
 
 
 func soldier_cap() -> int:
@@ -270,6 +271,44 @@ func _process(delta: float) -> void:
 	queue_redraw()
 
 
+## So full of honey the queen has no empty cells to lay in.
+func honey_bound() -> bool:
+	return honey >= cap() * D.HONEY_BOUND
+
+
+## Capped honey can be harvested once the honey frames look capped.
+func can_harvest(bi: int, fi: int) -> bool:
+	var f: Dictionary = boxes[bi]["frames"][fi]
+	# Never take their last honey frame: the bees have to eat too.
+	return f["drawn"] and f["use"] == "honey" and drawn_frames("honey") >= 2 \
+		and honey >= cap() * 0.55 and honey >= D.HONEY_PER_HONEY_FRAME
+
+
+## Frames with small hive beetles in them.
+func beetle_frames() -> Array:
+	var out: Array = []
+	for bi in boxes.size():
+		for fi in boxes[bi]["frames"].size():
+			if boxes[bi]["frames"][fi].get("pest", "") == "beetles":
+				out.append([bi, fi])
+	return out
+
+
+## Beetles move into a drawn honey frame. Returns false if there's none.
+func add_beetles() -> bool:
+	var spots: Array = []
+	for bi in boxes.size():
+		for fi in boxes[bi]["frames"].size():
+			var f: Dictionary = boxes[bi]["frames"][fi]
+			if f["drawn"] and f["use"] == "honey" and not f.has("pest"):
+				spots.append([bi, fi])
+	if spots.is_empty():
+		return false
+	var s: Array = spots[randi() % spots.size()]
+	boxes[s[0]]["frames"][s[1]]["pest"] = "beetles"
+	return true
+
+
 ## Little bubbles over the hive that say "open me, something's going on".
 func cues() -> Array:
 	var out: Array = []
@@ -277,6 +316,12 @@ func cues() -> Array:
 		if c[2] == "capped":
 			out.append("queen")
 			break
+	if mites:
+		out.append("mites")
+	if not beetle_frames().is_empty():
+		out.append("beetles")
+	if honey_bound():
+		out.append("honey")
 	return out
 
 
@@ -295,6 +340,23 @@ func _draw_cues(at: Vector2) -> void:
 				draw_colored_polygon(PackedVector2Array([c + Vector2(-11, 7), c + Vector2(-12, -7), c + Vector2(-5, 0),
 					c + Vector2(0, -10), c + Vector2(5, 0), c + Vector2(12, -7), c + Vector2(11, 7)]), gold)
 				draw_rect(Rect2(c + Vector2(-11, 5), Vector2(22, 4)), Color(0.8, 0.5, 0.05))
+			"mites":
+				# A worker with red mites on her back.
+				draw_circle(c, 9.0, Color(0.9, 0.7, 0.2))
+				draw_line(c + Vector2(-9, 0), c + Vector2(9, 0), Color(0.25, 0.15, 0.05), 3.0)
+				draw_circle(c + Vector2(-4, -5), 3.5, Color(0.75, 0.1, 0.05))
+				draw_circle(c + Vector2(5, 3), 3.5, Color(0.75, 0.1, 0.05))
+			"beetles":
+				draw_colored_polygon(PackedVector2Array([c + Vector2(0, -11), c + Vector2(7, -4), c + Vector2(7, 8), c + Vector2(0, 11), c + Vector2(-7, 8), c + Vector2(-7, -4)]), Color(0.18, 0.12, 0.08))
+				draw_line(c + Vector2(0, -6), c + Vector2(0, 10), Color(0.4, 0.3, 0.2), 1.5)
+				for k in [-1.0, 1.0]:
+					draw_line(c + Vector2(6 * k, -2), c + Vector2(12 * k, -6), Color(0.18, 0.12, 0.08), 2.0)
+					draw_line(c + Vector2(6 * k, 5), c + Vector2(12 * k, 9), Color(0.18, 0.12, 0.08), 2.0)
+			"honey":
+				# A full honey jar: time to harvest.
+				draw_rect(Rect2(c + Vector2(-9, -6), Vector2(18, 17)), Color(1, 0.7, 0.1))
+				draw_rect(Rect2(c + Vector2(-10, -11), Vector2(20, 6)), Color(0.85, 0.55, 0.2))
+				draw_line(c + Vector2(-5, -2), c + Vector2(-5, 7), Color(1, 0.9, 0.6), 2.0)
 
 
 ## Heights of the stacked boxes, bottom first: tall deeps, short supers.
