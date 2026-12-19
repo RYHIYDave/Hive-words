@@ -185,6 +185,66 @@ const GUIDE := {
 		"text": "Yellow star-thistle is a spiny weed from Europe and Asia that has spread across western US rangeland, where ranchers fight it. But it blooms through dry summers, and beekeepers prize the pale, mild honey it makes. Same plant, very different reputation.",
 		"wave_line": "A weed to ranchers, a honey plant to beekeepers.",
 	},
+	"fireweed": {
+		"title": "Fireweed",
+		"text": "Fireweed gets its name because it is one of the first plants to grow back after a forest fire or logging. Its tall pink spikes fill clearings for years afterward, and in the Pacific Northwest and Alaska bees turn it into a very pale, delicate honey.",
+		"wave_line": "Fireweed moves into clearings after fires, and bees follow it.",
+	},
+	"blackberry": {
+		"title": "Wild blackberry",
+		"text": "Blackberry brambles grow thick along forest edges and clearings. Their white flowers are full of nectar, and many beekeepers count on them for an early-summer honey crop. Every berry starts as a flower a bee visited.",
+		"wave_line": "Every blackberry started as a flower a bee visited.",
+	},
+	"sunflower": {
+		"title": "Sunflower",
+		"text": "A sunflower head is not one flower but hundreds to thousands of tiny ones packed in a spiral. Bees work them from the outside in over several days, collecting nectar and pollen. Sunflower honey is bright gold and crystallizes quickly.",
+		"wave_line": "One sunflower head holds hundreds of tiny flowers.",
+	},
+	"alfalfa": {
+		"title": "Alfalfa",
+		"text": "Alfalfa flowers are booby-trapped: when a bee lands, a spring-loaded part snaps up and whacks it with pollen. Honey bees soon learn to sip nectar from the side to avoid the smack, so alfalfa seed farmers also raise alfalfa leafcutter bees, which don't mind getting bonked.",
+		"wave_line": "Alfalfa flowers smack bees with pollen. Clever bees sneak in from the side.",
+	},
+	"buckwheat": {
+		"title": "Buckwheat",
+		"text": "Buckwheat flowers give most of their nectar in the morning, so bees crowd it early and drift off by afternoon. The honey is nearly black, with a strong molasses taste that people either love or hate.",
+		"wave_line": "Buckwheat makes dark, molasses-strong honey.",
+	},
+	"blueberry": {
+		"title": "Highbush blueberry",
+		"text": "Blueberry flowers are little bells that hang upside down, with pollen locked inside. Bumble bees \"buzz pollinate\": they grab the flower and vibrate their flight muscles to shake the pollen out. Honey bees can't buzz, but there are so many of them that blueberry growers still rent hives each spring.",
+		"wave_line": "Bumble bees shake pollen out of blueberry bells by buzzing.",
+	},
+	"watermelon": {
+		"title": "Watermelon",
+		"text": "Each watermelon vine has separate male and female flowers, and pollen has to be carried from one to the other. A female flower needs many bee visits (around a thousand pollen grains) to make a full, sweet melon. Too few visits and the melon comes out small or lopsided.",
+		"wave_line": "A lopsided watermelon is a flower that didn't get enough bee visits.",
+	},
+	"holly": {
+		"title": "American holly",
+		"text": "Holly trees are either male or female, and only females grow the red berries we use at Christmas. In late spring both make tiny white flowers, and bees and other insects carry pollen from male trees to female ones. No bees in May, no berries in December.",
+		"wave_line": "No bees in spring, no holly berries at Christmas.",
+	},
+	"almond": {
+		"title": "California almonds",
+		"text": "Almost all of America's almonds grow in California's Central Valley, and almond flowers need bees to make nuts. Every February beekeepers truck in around two million hives from all over the country, about two per acre. It is the largest managed pollination event on Earth.",
+		"wave_line": "About two million hives travel to California's almonds every February.",
+	},
+	"orange": {
+		"title": "Florida orange blossom",
+		"text": "Orange blossoms smell sweet and make one of the most famous honeys in America. But a disease called citrus greening, spread by a tiny insect, has cut Florida's orange harvest sharply, and with it the orange blossom honey crop. Healthy groves and healthy bees go together.",
+		"wave_line": "Citrus greening has made Florida orange blossom honey scarce.",
+	},
+	"saw_palmetto": {
+		"title": "Saw palmetto",
+		"text": "Saw palmetto is a low, spiky native palm that covers huge areas of Florida. In spring it sends up creamy flower spikes that bees love, and saw palmetto honey is a Florida specialty with a rich, slightly smoky taste.",
+		"wave_line": "Saw palmetto honey is a Florida specialty.",
+	},
+	"vetch": {
+		"title": "Vetch",
+		"text": "Vetch is a purple-flowered legume that farmers plant as a cover crop between rows of orchards and fields. It feeds the soil with nitrogen, holds it against erosion, and gives bees something to eat before and after the main crop blooms.",
+		"wave_line": "Cover crops like vetch feed bees between big blooms.",
+	},
 	"yellowjacket": {
 		"title": "Yellowjacket",
 		"text": "Yellowjackets are wasps, not bees. They hunt insects, including honey bees, and late in summer they raid weak hives for honey and larvae.",

@@ -1,6 +1,6 @@
 class_name Field
 extends Node2D
-## The Backyard Meadow battlefield: ground, flowers, hive slots, and every
+## The battlefield (one of the maps in maps.gd): ground, flowers, hive slots, and every
 ## unit on it. Owns the wave simulation; reports events to the game.
 
 signal event(kind: String, data: Dictionary)
@@ -13,6 +13,7 @@ const TowerScript := preload("res://scripts/tower.gd")
 const FlowerScript := preload("res://scripts/flower.gd")
 const FxScript := preload("res://scripts/fx.gd")
 const IsoScript := preload("res://scripts/iso.gd")
+const Maps := preload("res://scripts/maps.gd")
 
 const SIZE := Vector2(720, 660)
 # Fixed, hand-placed hive slots. Slot 0 is the starting hive.
@@ -43,7 +44,9 @@ var varroa_active := false
 var units_layer: Node2D
 var fx_layer: Node2D
 var grass: Array = []
-var meadow_tex: Texture2D
+var meadow_tex: Texture2D       # the current map's painted ground
+var map_id := "meadow"
+var ground_node: Node2D
 
 
 func _ready() -> void:
@@ -55,6 +58,7 @@ func _ready() -> void:
 	ground.show_behind_parent = true
 	ground.draw.connect(_draw_ground.bind(ground))
 	add_child(ground)
+	ground_node = ground
 	units_layer = Node2D.new()
 	units_layer.y_sort_enabled = true
 	add_child(units_layer)
@@ -63,12 +67,28 @@ func _ready() -> void:
 	for i in FLOWER_SPOTS.size():
 		var f: Node2D = FlowerScript.new()
 		f.position = FLOWER_SPOTS[i]
-		f.kind = FlowerScript.KINDS[i % FlowerScript.KINDS.size()]
 		f.scale = Vector2(1.35, 1.35)
 		units_layer.add_child(f)
 		flowers.append(f)
+	set_map(map_id)
 	for i in 140:
 		grass.append([Vector2(rng.randf() * SIZE.x, rng.randf() * SIZE.y), rng.randf_range(0.6, 1.2)])
+
+
+## Switch to another map: new painted ground and that place's plants.
+func set_map(id: String) -> void:
+	var m: Dictionary = Maps.get_map(id)
+	map_id = m["id"]
+	meadow_tex = null
+	if ResourceLoader.exists(m["bg"]):
+		meadow_tex = load(m["bg"])
+	var kinds: Array = m["flowers"]
+	for i in flowers.size():
+		flowers[i].kind = kinds[i % kinds.size()]
+		flowers[i].nectar = flowers[i].MAX_NECTAR
+		flowers[i].queue_redraw()
+	if ground_node:
+		ground_node.queue_redraw()
 
 
 func reset_run() -> void:
@@ -548,11 +568,9 @@ func wave_end_colony() -> Dictionary:
 # --- Drawing ---------------------------------------------------------------------
 
 func _draw_ground(g: Node2D) -> void:
-	# Painted isometric lawn (art/meadow.png); the drawn grid is the fallback.
-	# Keep a reference: a texture loaded only inside the draw call is freed
-	# right after it, and the lawn renders blank.
-	if meadow_tex == null and ResourceLoader.exists("res://art/meadow.png"):
-		meadow_tex = load("res://art/meadow.png")
+	# Painted isometric ground for the current map (set_map keeps a reference
+	# to it: a texture loaded only inside the draw call is freed right after
+	# it, and the ground renders blank). The drawn grid is the fallback.
 	if meadow_tex:
 		g.draw_texture_rect(meadow_tex, Rect2(Vector2.ZERO, SIZE), false)
 		return

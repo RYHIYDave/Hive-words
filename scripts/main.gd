@@ -11,6 +11,8 @@ const SfxScript := preload("res://scripts/sfx.gd")
 const BrianScript := preload("res://scripts/brian.gd")
 const HiveViewScript := preload("res://scripts/hive_view.gd")
 const ShopViewScript := preload("res://scripts/shop_view.gd")
+const MapPickerScript := preload("res://scripts/map_picker.gd")
+const Maps := preload("res://scripts/maps.gd")
 const L := preload("res://scripts/brian_lines.gd")
 const SAVE_PATH := "user://hive_words.cfg"
 
@@ -95,6 +97,8 @@ var shop_button: Button
 var shop_view: Control
 var cash := 0
 var hive_view: Control
+var map_picker: Control
+var map_button: Button
 
 
 func _ready() -> void:
@@ -246,10 +250,16 @@ func _build_ui() -> void:
 	shop_view.buy.connect(_on_buy)
 	shop_view.sell.connect(_on_sell)
 	shop_view.closed.connect(_close_shop)
+	map_button = _button("Change map", Vector2(W - 174, FIELD_Y + 12), Vector2(160, 50), _open_maps, 20)
 	brian = BrianScript.new()
 	brian.position = Vector2(10, FIELD_Y + FieldScript.SIZE.y - 186)
 	brian.size = Vector2(W - 20, 178)
 	ui.add_child(brian)
+	# Above Brian, so his tips never cover the map choices.
+	map_picker = MapPickerScript.new()
+	ui.add_child(map_picker)
+	map_picker.picked.connect(_on_map_picked)
+	map_picker.closed.connect(func(): map_picker.visible = false)
 	_build_overlay()
 
 
@@ -506,7 +516,7 @@ func _game_over() -> void:
 	phase = "over"
 	sfx.play("lose")
 	mite_button.visible = false
-	var body := "Every hive has fallen. The meadow critters are very full.\n\n"
+	var body := "Every hive has fallen. The local critters are very full.\n\n"
 	body += "You reached wave %d and found %d words.\n[b]Score: %d[/b]\n\n" % [wave_index + 1, words_total, words_total * 10 + wave_index * 50]
 	body += "Tip: soldiers (4-letter words) stop thieves, and comb (3-letter words) stores the honey you need for re-hatching."
 	body += "\n\n[i]Brian: %s[/i]" % L.LOSE[0]
@@ -801,6 +811,21 @@ func _spare_honey() -> float:
 	return t
 
 
+# --- Maps -----------------------------------------------------------------------------
+
+func _open_maps() -> void:
+	map_picker.show_current(field.map_id)
+
+
+func _on_map_picked(id: String) -> void:
+	map_picker.visible = false
+	if id == field.map_id:
+		return
+	field.set_map(id)
+	new_run()
+	toast(Maps.get_map(id)["name"], 2.0)
+
+
 func _open_shop() -> void:
 	if phase != "build":
 		return
@@ -1079,6 +1104,8 @@ func _refresh() -> void:
 	go_button.disabled = phase != "build"
 	open_button.visible = phase == "build" and h != null
 	shop_button.visible = phase == "build" and not hive_view.visible and not shop_view.visible
+	# The map is picked before the first wave; after that it's locked for the run.
+	map_button.visible = phase == "build" and wave_index == 0 and not hive_view.visible and not shop_view.visible
 	go_button.text = "Release wave %d" % (wave_index + 1) if phase == "build" else "Wave in progress"
 	if phase == "build" and D.WAVES[wave_index].get("boss", false):
 		go_button.text = "Face the black bear"
