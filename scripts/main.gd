@@ -381,6 +381,7 @@ func new_run() -> void:
 	field.hives[0].soldier_target = 2
 	for i in 2:
 		field.spawn_bee(field.hives[0], "soldier")
+	_debug_boxes()
 	phase = "build"
 	wave_index = 0
 	current = ""
@@ -760,6 +761,22 @@ func _mating_flight(h: Node2D) -> String:
 	return "She mated with %d drones: laying at full speed." % used
 
 
+## Test hook for screenshots: "?boxes" in the page address starts the run
+## with a second deep and two supers. Has no effect otherwise.
+func _debug_boxes() -> void:
+	if not OS.has_feature("web"):
+		return
+	var q = JavaScriptBridge.eval("window.location.search", true)
+	if typeof(q) == TYPE_STRING and "boxes" in q:
+		var h: Node2D = field.hives[0]
+		h.add_box("deep")
+		h.add_box("super")
+		h.add_box("super")
+		for i in 10:
+			h.draw_next_frame()
+		h.nurses = 2
+
+
 # --- Hive boxes and frames ----------------------------------------------------------
 
 func _open_hive() -> void:
@@ -769,7 +786,9 @@ func _open_hive() -> void:
 	if phase != "build":
 		toast("Never open a hive mid-attack. Wait for the build phase.", 2.0)
 		return
-	hive_view.open(h, "Hive %d" % (h.slot_index + 1))
+	hive_view.open(h, "Hive %d" % (h.slot_index + 1), {
+		"workers": field.bees_of(h, "worker"), "soldiers": field.bees_of(h, "soldier"),
+		"nurses": h.nurses, "drones": drones})
 	# Brian talks from the empty space under the box stack while it's open.
 	brian.position.y = 770.0
 	sfx.play("tap")
@@ -800,8 +819,8 @@ func _on_frame_tapped(bi: int, fi: int) -> void:
 		msg += " Bees will build it that way when you spell a 3-letter word."
 	if lost > 0.0:
 		msg += " Less storage: %d honey spilled." % int(round(lost))
+	hive_view.frame_changed()
 	hive_view.flash(msg)
-	hive_view.refresh()
 	_refresh()
 
 
