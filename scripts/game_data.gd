@@ -59,6 +59,10 @@ const TOWER_FIRE_INTERVAL := 1.0
 
 # Words spelled during a wave give half output: two words make one unit.
 const WAVE_PHASE_FRACTION := 0.5
+## Honey each word's bees or wax cost to raise. Honey only comes back in
+## during the day (the wave), when foragers bring in nectar. Pangrams are free:
+## the colony raises a queen on its own.
+const WORD_COST := {"comb": 1.0, "soldier": 2.0, "worker": 3.0, "nurse": 3.0, "tower": 5.0, "queen": 0.0}
 
 # --- Shop (build phase) ----------------------------------------------------------
 # Honey sells for cash; cash buys real beekeeping supplies.
