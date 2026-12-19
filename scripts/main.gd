@@ -458,10 +458,10 @@ func _tutorial(step: String, before: Array = []) -> void:
 	var panel_rect := Rect2(W / 2 - 60, FIELD_Y + FieldScript.SIZE.y + 134 + 105, 120, 120)
 	match step:
 		"spell":
-			lines.append([L.TUT_SPELL % _example(3), "grumpy"])
+			lines.append([L.TUT_SPELL, "grumpy"])
 			pointer.point_at(panel_rect, false)
 		"soldier":
-			lines.append([L.TUT_SOLDIER % _example(4), "pleased"])
+			lines.append([L.TUT_SOLDIER, "pleased"])
 			pointer.point_at(panel_rect, false)
 		"hive":
 			lines.append([L.TUT_HIVE, "grumpy"])
@@ -501,7 +501,7 @@ func _tut_event(ev: String) -> void:
 			_save_tips()
 
 
-## A word from today's letters of about n letters, for Brian to suggest.
+## A word from today's letters of about n letters (used by tests/test_tutorial.gd).
 func _example(n: int) -> String:
 	var best := ""
 	for w in puzzle.remaining_words():
