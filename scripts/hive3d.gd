@@ -12,6 +12,7 @@ signal frame_returned
 const D := preload("res://scripts/game_data.gd")
 
 const TEX_WOOD := preload("res://art/hive3d/wood.png")
+const TEX_PAINT := preload("res://art/hive3d/paint.png")  # boxes are painted white outside
 const TEX_HONEY := preload("res://art/hive3d/honey.png")
 const TEX_BROOD := preload("res://art/hive3d/brood.png")
 const TEX_COMB := preload("res://art/hive3d/comb.png")
@@ -63,8 +64,8 @@ func _ready() -> void:
 	add_child(cam)
 	stack = Node3D.new()
 	add_child(stack)
-	mats["wood"] = _mat(TEX_WOOD, Color(0.8, 0.74, 0.66), true)
-	mats["wood_light"] = _mat(TEX_WOOD, Color(0.9, 0.85, 0.76), true)
+	mats["wood"] = _mat(TEX_PAINT, Color(0.86, 0.86, 0.84), true)
+	mats["wood_light"] = _mat(TEX_PAINT, Color(0.9, 0.9, 0.88), true)
 	mats["bar"] = _mat(TEX_WOOD, Color(0.74, 0.66, 0.56), true)
 	mats["honey"] = _mat(TEX_HONEY, Color(1, 1, 1), false)
 	mats["brood"] = _mat(TEX_BROOD, Color(1, 1, 1), false)
