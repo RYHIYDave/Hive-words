@@ -13,12 +13,24 @@ const D := preload("res://scripts/game_data.gd")
 
 const TEX_WOOD := preload("res://art/hive3d/wood.png")
 const TEX_PAINT := preload("res://art/hive3d/paint.png")  # boxes are painted white outside
-const TEX_HONEY := preload("res://art/hive3d/honey.png")
-const TEX_BROOD := preload("res://art/hive3d/brood.png")
 const TEX_COMB := preload("res://art/hive3d/comb.png")
-const TEX_WORKER := preload("res://art/bees/worker.png")
-const TEX_QUEEN := preload("res://art/bees/queen.png")
-const TEX_DRONE := preload("res://art/bees/drone.png")
+# Whole-frame comb paintings, built from close-ups of real comb: brood nest
+# (capped brood, larvae, eggs, a pollen ring, capped honey arch), young brood,
+# capped honey, and uncapped nectar. Supers get their own wider cut.
+const FACE_TEX := {
+	"brood": preload("res://art/hive3d/frame_brood.png"),
+	"brood_young": preload("res://art/hive3d/frame_brood_young.png"),
+	"honey_capped": preload("res://art/hive3d/frame_honey_capped.png"),
+	"nectar": preload("res://art/hive3d/frame_nectar.png"),
+	"super_honey_capped": preload("res://art/hive3d/super_honey_capped.png"),
+	"super_nectar": preload("res://art/hive3d/super_nectar.png"),
+}
+# Top-down bees with folded wings, as they look walking on comb (head up).
+const TEX_WORKERS := [preload("res://art/bees/top_forager.png"), preload("res://art/bees/top_worker2.png")]
+const TEX_NURSES := [preload("res://art/bees/top_nurse.png"), preload("res://art/bees/top_nurse2.png")]
+const TEX_NURSE_CELL := [preload("res://art/bees/top_nurse_cell.png"), preload("res://art/bees/top_nurse_cell2.png")]
+const TEX_QUEEN := preload("res://art/bees/top_queen.png")
+const TEX_DRONE := preload("res://art/bees/top_drone.png")
 
 # Box size in hive units: 1 unit = the box width (16 1/4 in on a real 8-frame box is a bit less, close enough).
 const W := 1.0
@@ -35,6 +47,7 @@ var cam: Camera3D
 var light: DirectionalLight3D
 var stack: Node3D
 var frames: Array = []          # [{node, box, frame, home: Transform3D, h}]
+var box_spans: Array = []       # [{bi, y, h}] where each box sits in the exploded stack
 var inspected := -1             # index into frames
 var busy := false
 var crawlers: Array = []        # [{sprite, plane: Node3D, vel: Vector2, half: Vector2, queen}]
@@ -67,10 +80,13 @@ func _ready() -> void:
 	mats["wood"] = _mat(TEX_PAINT, Color(0.86, 0.86, 0.84), true)
 	mats["wood_light"] = _mat(TEX_PAINT, Color(0.9, 0.9, 0.88), true)
 	mats["bar"] = _mat(TEX_WOOD, Color(0.74, 0.66, 0.56), true)
-	mats["honey"] = _mat(TEX_HONEY, Color(1, 1, 1), false)
-	mats["brood"] = _mat(TEX_BROOD, Color(1, 1, 1), false)
-	mats["comb"] = _mat(TEX_COMB, Color(1, 1, 1), false)
-	mats["foundation"] = _mat(TEX_COMB, Color(1.15, 1.08, 0.85), false)
+	# Comb faces are painted with their own light, so they are drawn unshaded:
+	# the scene light was washing out the cappings, larvae and nectar.
+	for k in FACE_TEX:
+		mats[k] = _face_mat(FACE_TEX[k], Color(0.96, 0.96, 0.96))
+	mats["comb"] = _face_mat(TEX_COMB, Color(1, 1, 1))
+	(mats["comb"] as StandardMaterial3D).uv1_scale = Vector3(2.0, 1.0, 1.0)
+	mats["foundation"] = _face_mat(TEX_COMB, Color(1.2, 1.12, 0.78))
 	mats["excluder"] = _plain(Color(0.72, 0.73, 0.76), 0.6)
 	mats["tack_brood"] = _plain(Color(0.6, 0.33, 0.14), 0.2)
 	mats["tack_honey"] = _plain(Color(1.0, 0.72, 0.1), 0.2)
@@ -84,6 +100,12 @@ func _mat(tex: Texture2D, tint: Color, triplanar: bool) -> StandardMaterial3D:
 	if triplanar:
 		m.uv1_triplanar = true
 		m.uv1_scale = Vector3(1.6, 1.6, 1.6)
+	return m
+
+
+func _face_mat(tex: Texture2D, tint: Color) -> StandardMaterial3D:
+	var m := _mat(tex, tint, false)
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	return m
 
 
@@ -104,6 +126,7 @@ func build(h: Node2D, info: Dictionary) -> void:
 	for c in stack.get_children():
 		c.queue_free()
 	frames.clear()
+	box_spans.clear()
 	crawlers.clear()
 	# The queen lives on one brood frame, near the middle of the brood nest.
 	queen_frame = Vector2i(-1, -1)
@@ -117,7 +140,7 @@ func build(h: Node2D, info: Dictionary) -> void:
 		queen_frame = brood_spots[randi() % brood_spots.size()]
 	var honey_fill := clampf(hive.honey / maxf(hive.cap(), 1.0), 0.0, 1.0)
 	var honey_frames: int = hive.drawn_frames("honey")
-	var honey_shown := int(ceil(honey_fill * honey_frames))
+	var honey_k := 0
 	var y := 0.0
 	for bi in hive.boxes.size():
 		var box: Dictionary = hive.boxes[bi]
@@ -126,20 +149,17 @@ func build(h: Node2D, info: Dictionary) -> void:
 		if not deep and bi > 0 and hive.boxes[bi - 1]["type"] == "deep":
 			_excluder(y - GAP * 0.5)
 		_box(y, bh, deep)
+		box_spans.append({"bi": bi, "y": y, "h": bh})
 		_label(Vector3(-W * 0.25, y + bh + 0.07, L / 2 + 0.02), "Deep (brood box)" if deep else "Honey super")
 		var inner := W - 2.0 * WALL
 		for fi in box["frames"].size():
 			var f: Dictionary = box["frames"][fi]
 			var x: float = -W / 2 + WALL + (fi + 0.5) * inner / box["frames"].size()
-			var face := "foundation"
-			if f["drawn"]:
-				if f["use"] == "brood":
-					face = "brood"
-				elif honey_shown > 0:
-					face = "honey"
-					honey_shown -= 1
-				else:
-					face = "comb"
+			var local := 0.0
+			if f["drawn"] and f["use"] == "honey":
+				local = clampf(honey_fill * honey_frames - honey_k, 0.0, 1.0)
+				honey_k += 1
+			var face := _face_for(bi, fi, local)
 			var node := _frame(Vector3(x, y, 0), bh, face, f["use"])
 			frames.append({"node": node, "box": bi, "frame": fi, "home": node.transform, "h": bh, "face": face})
 		y += bh + GAP
@@ -186,6 +206,10 @@ func _label(pos: Vector3, text: String) -> void:
 	l.outline_modulate = Color(1, 0.97, 0.88)
 	l.outline_size = 10
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	# Always drawn on top, so the box below never clips the words.
+	l.no_depth_test = true
+	l.render_priority = 10
+	l.outline_render_priority = 9
 	stack.add_child(l)
 
 
@@ -205,7 +229,7 @@ func _frame(pos: Vector3, h: float, face: String, use: String) -> Node3D:
 		var qm := QuadMesh.new()
 		qm.size = Vector2(L - 0.17, fh - 0.04)
 		q.mesh = qm
-		q.material_override = mats[face]
+		q.material_override = mats[_mat_key(face, h)]
 		q.position = Vector3(side * FRAME_T / 2, fh / 2 + 0.02, 0)
 		q.rotation.y = side * PI / 2
 		q.name = "face_pos" if side > 0 else "face_neg"
@@ -235,22 +259,25 @@ func _top_bees(_top_y: float) -> void:
 		plane.position = Vector3(0, fr["h"] - 0.04 + 0.016, 0)
 		plane.rotation.x = -PI / 2
 		fr["node"].add_child(plane)
-		_crawler(plane, TEX_WORKER, Vector2(0.03, L / 2), false, Color(1, 1, 1), BEE_SIZE * 0.85)
+		_crawler(plane, TEX_WORKERS[i % 2], Vector2(0.025, L / 2), false, BEE_SIZE * 0.8)
 
 
-func _crawler(plane: Node3D, tex: Texture2D, half: Vector2, queen: bool, tint: Color, sz: float) -> void:
+## A bee on a surface. `sz` is her body length; `speed` 0 keeps her still
+## (a nurse head-down in a cell feeding a larva).
+func _crawler(plane: Node3D, tex: Texture2D, half: Vector2, queen: bool, sz: float, speed: float = -1.0, at: Vector2 = Vector2.INF) -> void:
 	var s := Sprite3D.new()
 	s.texture = tex
-	s.pixel_size = sz / tex.get_width()
-	s.modulate = tint
+	s.pixel_size = sz / tex.get_height()
 	s.alpha_cut = SpriteBase3D.ALPHA_CUT_OPAQUE_PREPASS
 	s.shaded = true
-	s.position = Vector3(randf_range(-half.x, half.x), randf_range(-half.y, half.y), 0.004)
+	var p := at if at != Vector2.INF else Vector2(randf_range(-half.x, half.x), randf_range(-half.y, half.y))
+	s.position = Vector3(p.x, p.y, 0.004 + randf() * 0.002)
 	var ang := randf() * TAU
-	s.rotation.z = ang
+	s.rotation.z = ang - PI / 2
 	plane.add_child(s)
-	crawlers.append({"sprite": s, "half": half, "ang": ang, "speed": randf_range(0.03, 0.08) * (0.4 if queen else 1.0),
-		"turn": 0.0, "queen": queen})
+	if speed < 0.0:
+		speed = randf_range(0.03, 0.07) * (0.45 if queen else 1.0)
+	crawlers.append({"sprite": s, "half": half, "ang": ang, "speed": speed, "turn": 0.0, "queen": queen})
 
 
 func _fit_camera(height: float) -> void:
@@ -267,6 +294,8 @@ func _process(delta: float) -> void:
 		var s: Sprite3D = c["sprite"]
 		if not is_instance_valid(s):
 			continue
+		if c["speed"] <= 0.0:
+			continue
 		c["turn"] = clampf(c["turn"] + randf_range(-4.0, 4.0) * delta, -2.0, 2.0)
 		c["ang"] += c["turn"] * delta
 		var v: Vector2 = Vector2(cos(c["ang"]), sin(c["ang"])) * float(c["speed"]) * delta
@@ -279,35 +308,53 @@ func _process(delta: float) -> void:
 			c["ang"] = -c["ang"]
 			p.y = clampf(p.y, -half.y, half.y)
 		s.position = Vector3(p.x, p.y, s.position.z)
-		# Sprites face right, so heading angle is the rotation.
-		s.rotation.z = c["ang"]
+		# Sprites point head-up, so turn them a quarter back from the heading.
+		s.rotation.z = c["ang"] - PI / 2
 
 
 ## Tap at a point in viewport pixels. Returns true if it hit something.
+## The tap ray is tested against each box's top, front and side faces; where it
+## lands across the box's width picks the frame, so any tap on a box works.
 func tap(pos: Vector2) -> bool:
 	if busy:
 		return true
 	if inspected >= 0:
 		put_back()
 		return true
-	var best := -1
-	var best_d := 34.0
-	for i in frames.size():
-		var fr: Dictionary = frames[i]
-		var n: Node3D = fr["node"]
-		var top: Vector3 = n.global_transform * Vector3(0, fr["h"] - 0.04, 0)
-		for k in 3:
-			var p: Vector3 = top + Vector3(0, -k * fr["h"] * 0.12, (k - 1) * L * 0.3)
-			if cam.is_position_behind(p):
-				continue
-			var d := cam.unproject_position(p).distance_to(pos)
-			if d < best_d:
-				best_d = d
-				best = i
-	if best < 0:
+	var o := cam.project_ray_origin(pos)
+	var d := cam.project_ray_normal(pos)
+	var best_t := INF
+	var best_box := -1
+	var best_x := 0.0
+	for span in box_spans:
+		var y0: float = span["y"]
+		var y1: float = y0 + span["h"]
+		# Top (open, frames visible), front end wall, and the long side wall.
+		if absf(d.y) > 1e-4:
+			var t := (y1 - o.y) / d.y
+			var p := o + d * t
+			if t > 0 and absf(p.x) <= W / 2 and absf(p.z) <= L / 2 and t < best_t:
+				best_t = t; best_box = span["bi"]; best_x = p.x
+		if absf(d.z) > 1e-4:
+			var t := (L / 2 - o.z) / d.z
+			var p := o + d * t
+			if t > 0 and absf(p.x) <= W / 2 and p.y >= y0 and p.y <= y1 and t < best_t:
+				best_t = t; best_box = span["bi"]; best_x = p.x
+		if absf(d.x) > 1e-4:
+			var t := (W / 2 - o.x) / d.x
+			var p := o + d * t
+			if t > 0 and absf(p.z) <= L / 2 and p.y >= y0 and p.y <= y1 and t < best_t:
+				best_t = t; best_box = span["bi"]; best_x = W / 2
+	if best_box < 0:
 		return false
-	pull_out(best)
-	return true
+	var n: int = hive.boxes[best_box]["frames"].size()
+	var inner := W - 2.0 * WALL
+	var fi := clampi(int(floor((best_x + W / 2 - WALL) / (inner / n))), 0, n - 1)
+	for i in frames.size():
+		if frames[i]["box"] == best_box and frames[i]["frame"] == fi:
+			pull_out(i)
+			return true
+	return false
 
 
 func pull_out(i: int) -> void:
@@ -384,16 +431,25 @@ func _populate(n: Node3D, fr: Dictionary) -> void:
 	if kind == "foundation":
 		n_workers = clampi(total, 2, 12)
 	for i in n_workers:
-		_crawler(plane, TEX_WORKER, half, false, Color(1, 1, 1), BEE_SIZE)
-	if kind == "brood":
-		for i in clampi(2 + nurses * 4, 2, 30):
-			# Nurse bees are young, fuzzier and paler than foragers.
-			_crawler(plane, TEX_WORKER, half, false, Color(1.15, 1.1, 0.92), BEE_SIZE * 0.95)
+		_crawler(plane, TEX_WORKERS[i % 2], half, false, BEE_SIZE)
+	if kind.begins_with("brood"):
+		# Nurse bees are young, fuzzy and pale. Some walk the brood nest;
+		# others are head-down in cells feeding larvae, in the ring around the
+		# capped brood where the larvae are.
+		var n_nurses := clampi(3 + nurses * 4, 3, 30)
+		for i in n_nurses:
+			var a := randf() * TAU
+			var rr := randf_range(0.45, 0.85) if kind == "brood" else randf_range(0.0, 0.7)
+			var spot := Vector2(cos(a) * half.x * 0.92 * rr, -0.1 * half.y + sin(a) * half.y * 0.9 * rr)
+			if i % 2 == 0:
+				_crawler(plane, TEX_NURSE_CELL[i / 2 % 2], half, false, BEE_SIZE * 0.8, 0.0, spot)
+			else:
+				_crawler(plane, TEX_NURSES[i / 2 % 2], half, false, BEE_SIZE * 0.95)
 	if fr["box"] < hive.boxes.size() and hive.boxes[fr["box"]]["type"] == "super":
 		for i in mini(strength.get("drones", 0), 4):
-			_crawler(plane, TEX_DRONE, half, false, Color(1, 1, 1), BEE_SIZE * 1.15)
+			_crawler(plane, TEX_DRONE, half, false, BEE_SIZE * 1.15)
 	if Vector2i(fr["box"], fr["frame"]) == queen_frame:
-		_crawler(plane, TEX_QUEEN, half * 0.6, true, Color(1, 1, 1), BEE_SIZE * 1.35)
+		_crawler(plane, TEX_QUEEN, half * 0.6, true, BEE_SIZE * 1.5)
 
 
 func _clear_face_bees(n: Node3D) -> void:
@@ -422,19 +478,36 @@ func update_held() -> void:
 		return
 	var fr: Dictionary = frames[inspected]
 	var f: Dictionary = hive.boxes[fr["box"]]["frames"][fr["frame"]]
-	var face := "foundation"
-	if f["drawn"]:
-		if f["use"] == "brood":
-			face = "brood"
-		else:
-			face = "honey" if hive.honey > 1.0 else "comb"
+	var face := _face_for(fr["box"], fr["frame"], clampf(hive.honey / maxf(hive.cap(), 1.0), 0.0, 1.0))
 	fr["face"] = face
 	var n: Node3D = fr["node"]
 	for side in ["face_pos", "face_neg"]:
-		(n.get_node(side) as MeshInstance3D).material_override = mats[face]
+		(n.get_node(side) as MeshInstance3D).material_override = mats[_mat_key(face, fr["h"])]
 	for c in n.get_children():
 		if c is MeshInstance3D and c.mesh is SphereMesh:
 			c.material_override = mats["tack_brood"] if f["use"] == "brood" else mats["tack_honey"]
-	if Vector2i(fr["box"], fr["frame"]) == queen_frame and face != "brood":
+	if Vector2i(fr["box"], fr["frame"]) == queen_frame and not face.begins_with("brood"):
 		queen_frame = Vector2i(-1, -1)
 	_populate(n, fr)
+
+
+## What a frame's comb looks like: foundation, empty comb, brood (young brood
+## when the queen lays poorly, as in a fresh split), uncapped nectar or capped
+## honey. `fill` is how full this honey frame is.
+func _face_for(bi: int, fi: int, fill: float) -> String:
+	var f: Dictionary = hive.boxes[bi]["frames"][fi]
+	if not f["drawn"]:
+		return "foundation"
+	if f["use"] == "brood" and hive.boxes[bi]["type"] == "deep":
+		return "brood_young" if hive.laying < 0.75 else "brood"
+	if fill >= 0.6:
+		return "honey_capped"
+	if fill >= 0.15:
+		return "nectar"
+	return "comb"
+
+
+func _mat_key(face: String, h: float) -> String:
+	if h < DEEP_H and (face == "honey_capped" or face == "nectar"):
+		return "super_" + face
+	return face

@@ -39,7 +39,7 @@ func _ready() -> void:
 	size = Vector2(720, 1280)
 	info = _label(PANEL.position + Vector2(24, 64), Vector2(PANEL.size.x - 48, 70), 20, INK)
 	hint = _label(Vector2(PANEL.position.x + 24, VIEW.position.y - 6), Vector2(PANEL.size.x - 48, 30), 17, Color(0.45, 0.3, 0.12))
-	hint.text = "Tap a frame to pull it out. Tacks: brown = brood, gold = honey."
+	hint.text = "Tap a box right over the frame you want. Tacks: brown = brood, gold = honey."
 	var box := SubViewportContainer.new()
 	box.position = VIEW.position
 	box.size = VIEW.size
@@ -56,7 +56,7 @@ func _ready() -> void:
 	viewport.add_child(model)
 	model.frame_picked.connect(_on_picked)
 	model.frame_returned.connect(_on_returned)
-	note = _label(Vector2(PANEL.position.x + 24, VIEW.end.y + 4), Vector2(PANEL.size.x - 48, 84), 19, Color(0.6, 0.3, 0.02))
+	note = _label(Vector2(PANEL.position.x + 24, VIEW.end.y + 2), Vector2(PANEL.size.x - 48, 124), 17, Color(0.55, 0.28, 0.02))
 	var by := PANEL.end.y - 170
 	deep_button = _button(Vector2(44, by), Vector2(306, 70), func(): add_box.emit("deep"))
 	super_button = _button(Vector2(370, by), Vector2(306, 70), func(): add_box.emit("super"))
@@ -152,16 +152,20 @@ func _describe(bi: int, fi: int) -> String:
 	var f: Dictionary = hive.boxes[bi]["frames"][fi]
 	var where := "%s, frame %d" % ["Deep" if hive.boxes[bi]["type"] == "deep" else "Super", fi + 1]
 	var t := ""
-	if not f["drawn"]:
-		t = "Bare wax foundation. Spell 3-letter words and the bees will draw it into comb (for %s)." % f["use"]
-	elif f["use"] == "brood":
-		t = "Capped brood: baby bees growing under wax caps. The pale bees are nurses feeding the larvae."
-	else:
-		var fr: Dictionary = model.frames[model.inspected] if model.inspected >= 0 else {}
-		if fr.get("face", "") == "honey":
-			t = "Capped honey. Bees seal each cell with wax once the nectar is thick enough."
-		else:
-			t = "Drawn comb, waiting to be filled with honey."
+	var face: String = model.frames[model.inspected]["face"] if model.inspected >= 0 else ""
+	match face:
+		"foundation":
+			t = "Bare wax foundation. Spell 3-letter words and the bees will draw it into comb (for %s)." % f["use"]
+		"brood":
+			t = "A brood nest. Middle: CAPPED BROOD (tan caps, bees pupating). Ring: LARVAE (white grubs in jelly), then EGGS (tiny white rice grains). Then POLLEN (colored), and CAPPED HONEY (white caps) on top. Pale nurse bees feed the larvae."
+		"brood_young":
+			t = "Young brood: lots of EGGS (tiny white grains) and LARVAE (white grubs), little capped brood yet. This queen is still building up."
+		"honey_capped":
+			t = "CAPPED HONEY: white wax caps go on once bees fan the nectar down to honey. A band of shiny UNCAPPED NECTAR below is still drying."
+		"nectar":
+			t = "UNCAPPED NECTAR: shiny, wet cells. Bees fan it with their wings until it thickens into honey, then cap it."
+		_:
+			t = "Drawn comb, empty. Waiting for nectar."
 	if model.inspected_has_queen():
 		t = "There's the queen! Long body, slow walk. She's laying at %d%%. " % int(round(hive.laying * 100)) + t
 	return where + ": " + t

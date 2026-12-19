@@ -782,6 +782,7 @@ func _debug_boxes() -> void:
 		for i in 10:
 			h.draw_next_frame()
 		h.nurses = 2
+		h.honey = h.cap() * 0.7
 
 
 # --- Hive boxes and frames ----------------------------------------------------------
