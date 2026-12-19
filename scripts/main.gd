@@ -314,7 +314,7 @@ func _build_ui() -> void:
 	words_view = WordsViewScript.new()
 	ui.add_child(words_view)
 	words_view.closed.connect(_close_words)
-	map_button = _button("Change map", Vector2(W - 194, FIELD_Y + 70), Vector2(180, 50), _open_maps, 20)
+	map_button = _wood_button(_button("Change map", Vector2(W - 194, FIELD_Y + 70), Vector2(180, 50), _open_maps, 20))
 	# Selected hive's numbers, on a little card right by the hive.
 	hive_card = PanelContainer.new()
 	var cs := StyleBoxFlat.new()
