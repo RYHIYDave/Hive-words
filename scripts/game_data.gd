@@ -62,7 +62,7 @@ const WAVE_PHASE_FRACTION := 0.5
 ## Honey each word's bees or wax cost to raise. Honey only comes back in
 ## during the day (the wave), when foragers bring in nectar. Pangrams are free:
 ## the colony raises a queen on its own.
-const WORD_COST := {"comb": 1.0, "soldier": 2.0, "worker": 3.0, "nurse": 3.0, "flower": 2.0, "tower": 5.0, "queen": 0.0}
+const WORD_COST := {"young": 1.0, "soldier": 3.0, "worker": 2.0, "nurse": 3.0, "comb": 3.0, "flower": 2.0, "tower": 5.0, "queen": 0.0}
 
 # --- The day cycle: dawn (timed, hive work and shopping), day (foraging and
 # attacks, spelling the whole time), dusk (report, market, new letters).
