@@ -112,6 +112,7 @@ var shop_button: Button
 var shop_view: Control
 var words_view: Control
 var words_button: Button
+var enter_button: Button
 var cash := 0
 # The day cycle
 var dawn_left := 0.0
@@ -288,7 +289,7 @@ func _build_ui() -> void:
 	_button("Shuffle\n(1 honey)", Vector2(14, py), Vector2(170, 100), _shuffle, 20)
 	_button("Hint\n(5 honey)", Vector2(14, py + 116), Vector2(170, 100), _hint, 20)
 	_button("Delete", Vector2(W - 184, py), Vector2(170, 100), _delete, 24)
-	_button("Enter", Vector2(W - 184, py + 116), Vector2(170, 100), _submit, 26)
+	enter_button = _button("Enter", Vector2(W - 184, py + 116), Vector2(170, 100), _submit, 26)
 	go_button = _button("Release the wave", Vector2(110, 1280 - 78), Vector2(500, 66), _start_wave, 28)
 	mite_button = _button("Mite check (6 honey)", Vector2(170, FIELD_Y + 140), Vector2(380, 58), _mite_check, 22)
 	mite_button.visible = false
@@ -1817,14 +1818,10 @@ func _refresh() -> void:
 			"worker": [field.bees_of(h, "worker"), h.worker_cap()],
 			"young": [h.young + h.nurses, h.young + h.nurses + maxi(h.soldier_cap() - h.soldier_target - h.young, 0)],
 		}, pk)
-		var t := "[center]Hive %d   Honey %d/%d" % [h.slot_index + 1, int(h.honey), int(h.cap())]
+		var t := "[center]Hive %d" % (h.slot_index + 1)
 		var what := {"flower": "+1 flower to plant", "tower": "+1 Wax Cannon", "queen": "royal jelly: a queen cell"}
 		if what.has(pk):
 			t += "\n" + GOLD + what[pk] + END
-		if pk != "":
-			var c: float = D.WORD_COST.get(pk, 0.0)
-			if c > 0.0:
-				t += ("\n" if not what.has(pk) else "   ") + "[color=#ffc890]costs %s honey[/color]" % _num(c)
 		var extra: Array = []
 		if field.towers_of(h).size() > 0:
 			extra.append("Cannons %d" % field.towers_of(h).size())
@@ -1840,6 +1837,11 @@ func _refresh() -> void:
 		var sz := hive_card.get_combined_minimum_size()
 		var y: float = cp.y + 44.0 if h.position.y < 400.0 else cp.y - 150.0 - sz.y
 		hive_card.position = Vector2(clampf(cp.x - sz.x / 2.0, 8.0, W - 8.0 - sz.x), clampf(y, FIELD_Y + 70.0, FIELD_Y + FieldScript.SIZE.y - sz.y - 6.0))
+	# The word's honey price sits on Enter, like Shuffle and Hint.
+	if enter_button:
+		var pc: float = D.WORD_COST.get(_preview_kind(), 0.0)
+		enter_button.text = "Enter\n(%s honey)" % _num(pc) if pc > 0.0 else "Enter"
+		enter_button.add_theme_font_size_override("font_size", 20 if pc > 0.0 else 26)
 	var want_card := card_time > 0.0 or _preview_kind() != ""
 	hive_card.visible = want_card and h != null and not (hive_view.visible or shop_view.visible or words_view.visible)
 	var busy := hive_view.visible or shop_view.visible or words_view.visible or overlay.visible
