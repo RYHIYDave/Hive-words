@@ -31,6 +31,9 @@ var enemies: Array = []
 var towers: Array = []
 var wave_active := false
 var smoke_slow := 0.0
+var upgrades := {}              # apiary-wide shop items (bear_fence, ...)
+var mite_shield := false         # mite treatment: next varroa arrival does nothing
+var zap_timer := 0.0
 var swarm_ready := false        # a mated queen is waiting for the player to pick a slot
 var spawn_queue: Array = []     # [{time, kind, edge}]
 var wave_clock := 0.0
@@ -82,6 +85,8 @@ func reset_run() -> void:
 	spawn_queue.clear()
 	wave_active = false
 	swarm_ready = false
+	upgrades = {}
+	mite_shield = false
 	varroa_active = false
 	for f in flowers:
 		f.nectar = f.MAX_NECTAR
@@ -304,7 +309,10 @@ func start_wave(wave: Dictionary, index: int = 0) -> void:
 	spawn_queue.sort_custom(func(a, b): return a["time"] < b["time"])
 	wave_clock = 0.0
 	wave_active = true
-	varroa_active = wave.get("hazard", "") == "varroa"
+	varroa_active = wave.get("hazard", "") == "varroa" and not mite_shield
+	if mite_shield and wave.get("hazard", "") == "varroa":
+		event.emit("mites_blocked", {})
+	mite_shield = false
 	varroa_timer = 6.0
 
 
@@ -367,6 +375,7 @@ func _process(delta: float) -> void:
 	for f in flowers:
 		f.regrow(delta)
 	_rehatch(delta)
+	_traps(delta)
 	if varroa_active:
 		varroa_timer -= delta
 		if varroa_timer <= 0.0:
@@ -470,6 +479,31 @@ func on_honey_stolen(e: Node2D, h: Node2D, amount: float) -> void:
 	if amount > 0.0:
 		float_text(h.position + Vector2(0, -50), "-%d" % int(ceil(amount)), Color(1, 0.5, 0.3), 18)
 		event.emit("honey_stolen", {"amount": amount})
+
+
+## Sparks and a crackle when a predator hits the electric fence.
+func fence_zap(e: Node2D) -> void:
+	if zap_timer > 0.0:
+		return
+	zap_timer = 0.35
+	float_text(e.position + Vector2(0, -30), "ZAP!", Color(1, 1, 0.4), 22)
+
+
+## Yellowjacket traps by hives catch wasps that come close.
+func _traps(delta: float) -> void:
+	zap_timer = maxf(zap_timer - delta, 0.0)
+	for h in alive_hives():
+		if not h.upgrades.has("wasp_trap"):
+			continue
+		h.trap_timer += delta
+		if h.trap_timer < D.WASP_TRAP_INTERVAL:
+			continue
+		for e in enemies:
+			if is_instance_valid(e) and not e.dead and e.kind == "yellowjacket" and e.position.distance_to(h.position) < D.WASP_TRAP_RANGE:
+				h.trap_timer = 0.0
+				float_text(e.position + Vector2(0, -20), "Trapped!", Color(1, 0.9, 0.5), 18)
+				e.hit(e.hp + 1.0)
+				break
 
 
 func on_foraged(f: Node2D) -> void:

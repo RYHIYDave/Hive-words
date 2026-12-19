@@ -25,16 +25,25 @@ func _spell(n: int) -> void:
 		main._submit()
 
 
-## A simple keeper: when a hive's frames are all drawn, add a box (super
-## deep first, then supers) through the hive view, like a player would.
+## A simple keeper: when a hive's frames are all drawn, buy a box (a
+## second deep first, then supers) in the shop, like a player would.
 func _manage_hives() -> void:
 	for h in main.field.alive_hives():
 		if h.drawn_frames() < h.total_frames():
 			continue
 		main.field.select_hive(h)
-		main._open_hive()
-		main._on_add_box("deep" if h.can_add("deep") else "super")
-		main._close_hive()
+		var id: String = "deep" if h.can_add("deep") else "super"
+		if not h.can_add(id):
+			continue
+		var price: int = 0
+		for it in preload("res://scripts/game_data.gd").SHOP:
+			if it["id"] == id:
+				price = it["price"]
+		main._open_shop()
+		if main.cash < price:
+			main._on_sell(price - main.cash)
+		main._on_buy(id)
+		main._close_shop()
 
 
 func _tick() -> void:

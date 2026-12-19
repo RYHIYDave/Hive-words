@@ -117,6 +117,13 @@ func _thief(delta: float) -> void:
 		_move_to(target_hive.position, delta)
 		return
 	var want: float = stats["steal"]
+	if kind == "ant" and target_hive.upgrades.has("ant_moat"):
+		# The moat stops them at the hive legs: they give up and leave.
+		state = "flee"
+		flee_to = field.nearest_edge(position)
+		return
+	if target_hive.upgrades.has("entrance_reducer"):
+		want *= 0.5
 	loot = target_hive.take_honey(want)
 	if loot < want:
 		# Nothing left to take: they break in instead.
@@ -136,11 +143,18 @@ func _eater(delta: float) -> void:
 		if _move_to(target_hive.position + Vector2(-facing * (radius + 18.0), 8), delta) or position.distance_to(target_hive.position) < radius + 24.0:
 			state = "eat"
 		return
-	var eat: float = stats["eat"] * delta
+	var factor := 1.0
+	if field.upgrades.has("bear_fence"):
+		factor = D.FENCE_EAT_FACTOR
+		hit(D.FENCE_SHOCK_DPS * delta)
+		field.fence_zap(self)
+		if dead:
+			return
+	var eat: float = stats["eat"] * delta * factor
 	var got: float = target_hive.take_honey(eat)
 	if got < eat:
 		target_hive.damage((eat - got) * 2.0)
-	var smash: float = stats.get("smash", 0.0)
+	var smash: float = stats.get("smash", 0.0) * factor
 	if smash > 0.0:
 		target_hive.damage(smash * delta)
 

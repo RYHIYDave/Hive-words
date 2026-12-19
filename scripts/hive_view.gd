@@ -95,9 +95,9 @@ func refresh() -> void:
 	info.text = "Holds %d honey (has %d). Room for %d workers and %d soldiers.\nComb drawn on %d of %d frames." % [
 		int(hive.cap()), int(hive.honey), hive.worker_cap(), hive.soldier_cap(),
 		hive.drawn_frames(), hive.total_frames()]
-	deep_button.text = "Add a deep (%d honey)" % int(D.DEEP_COST) if hive.can_add("deep") else "Deeps full"
+	deep_button.text = "Buy a deep in the shop" if hive.can_add("deep") else "Deeps full"
 	deep_button.disabled = not hive.can_add("deep")
-	super_button.text = "Add a super (%d honey)" % int(D.SUPER_COST) if hive.can_add("super") else "Supers full"
+	super_button.text = "Buy a super in the shop" if hive.can_add("super") else "Supers full"
 	super_button.disabled = not hive.can_add("super")
 	queue_redraw()
 

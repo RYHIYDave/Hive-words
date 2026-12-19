@@ -13,8 +13,6 @@ const HONEY_PER_HONEY_FRAME := 10.0   # storage from a drawn honey frame
 const HONEY_PER_BROOD_FRAME := 5.0    # brood frames keep a honey arc on top
 const MAX_DEEPS := 2
 const MAX_SUPERS := 2
-const DEEP_COST := 12.0
-const SUPER_COST := 8.0
 # Starting deep: frame uses left to right, and how many are drawn (centre out).
 const START_FRAMES := ["honey", "honey", "brood", "brood", "honey", "honey", "honey", "honey"]
 const START_DRAWN := [1, 2, 3, 4, 5]  # drawn at the start: 2 brood + 3 honey = 40 storage
@@ -56,6 +54,38 @@ const TOWER_FIRE_INTERVAL := 1.0
 
 # Words spelled during a wave give half output: two words make one unit.
 const WAVE_PHASE_FRACTION := 0.5
+
+# --- Shop (build phase) ----------------------------------------------------------
+# Honey sells for cash; cash buys real beekeeping supplies.
+# scope: "hive" = applies to the selected hive, "apiary" = every hive.
+const HONEY_PRICE := 1.0          # cash per unit of honey sold
+const SHOP := [
+	{"id": "deep", "name": "Deep hive body", "price": 15, "scope": "hive", "once": false,
+	 "desc": "A tall box of 8 frames for brood (and some honey). More brood means more bees. Up to 2 per hive."},
+	{"id": "super", "name": "Honey super", "price": 10, "scope": "hive", "once": false,
+	 "desc": "A shallow box of 8 frames that sits on top, just for honey. More supers hold more honey."},
+	{"id": "sugar_syrup", "name": "Sugar syrup", "price": 8, "scope": "hive", "once": false,
+	 "desc": "1:1 sugar water. Bees turn it into wax and draw out an empty frame, plus a little honey."},
+	{"id": "pollen_patty", "name": "Pollen patty", "price": 12, "scope": "hive", "once": false,
+	 "desc": "Protein for raising brood. Hatches a worker and a soldier (if there's room)."},
+	{"id": "entrance_reducer", "name": "Entrance reducer", "price": 10, "scope": "hive", "once": true,
+	 "desc": "A smaller door is easier to guard. Thieves steal half as much from this hive."},
+	{"id": "ant_moat", "name": "Ant moat stand", "price": 14, "scope": "hive", "once": true,
+	 "desc": "Hive legs stand in cups of water. Ants can't climb up to this hive."},
+	{"id": "mite_treatment", "name": "Oxalic acid mite treatment", "price": 15, "scope": "apiary", "once": false,
+	 "desc": "Kills varroa mites on every worker now, and keeps them off for the next wave."},
+	{"id": "wasp_trap", "name": "Yellowjacket trap", "price": 18, "scope": "hive", "once": true,
+	 "desc": "A bait trap by the hive catches a yellowjacket every few seconds."},
+	{"id": "new_queen", "name": "Mated queen (mail order)", "price": 60, "scope": "apiary", "once": false,
+	 "desc": "Beekeepers really do buy queens by mail. Use her to split a hive into an empty stand."},
+	{"id": "bear_fence", "name": "Electric bear fence", "price": 150, "scope": "apiary", "once": true,
+	 "desc": "A solar-powered fence around the bee yard. Bears and opossums get a nasty shock and barely eat."},
+]
+const SUGAR_SYRUP_HONEY := 4.0
+const WASP_TRAP_INTERVAL := 4.0
+const WASP_TRAP_RANGE := 150.0
+const FENCE_SHOCK_DPS := 45.0       # damage per second to eaters at a fenced hive
+const FENCE_EAT_FACTOR := 0.25      # what they still manage to eat and smash
 
 # --- Enemies ----------------------------------------------------------------
 # behavior: raider (hunts bees), thief (grabs honey and runs), eater (eats at hive)

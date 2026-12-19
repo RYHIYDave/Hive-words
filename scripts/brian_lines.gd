@@ -60,7 +60,10 @@ const HIVE_OPEN := [
 	["Real bees keep brood in the middle and honey around the edges and on top. Smart. Smarter than some beekeepers I know.", "grumpy"],
 ]
 const FIRST_SUPER := ["A [b]honey super[/b]. Shorter box, goes on top. There's a queen excluder under it, a grate she's too big to squeeze through, so it's honey only up there.", "pleased"]
-const FRAMES_FULL := ["Every frame's drawn. You want more comb, you need another box. Open the hive and add one.", "grumpy"]
+const FRAMES_FULL := ["Every frame's drawn. You want more comb, you need another box. Sell some honey and buy one at the shop.", "grumpy"]
+
+const SHOP_OPEN := ["Supply shop. Sell some honey at the market, buy boxes and whatever else the bees need. Don't sell so much you can't feed 'em. Honey's their health too.", "grumpy"]
+const BEAR_FENCE := ["Electric fence. Best money a beekeeper in bear country ever spends. A bear hits that wire once and thinks real hard about it.", "pleased"]
 
 const SWARM_READY := ["[b]Tap a glowing stand[/b]. We'll lift a couple frames of brood and a couple of honey out of the hive you've got selected, bees and all, and give 'em to the new queen. That's a [b]split[/b]. It's how beekeepers make two colonies outta one.", "pleased"]
 const SPLIT_DONE := ["There. New queen, her own brood, a little honey to get by. The old hive's lighter now, so build it back up. Takes a strong hive to make a split.", "pleased"]

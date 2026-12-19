@@ -10,6 +10,7 @@ const PanelScript := preload("res://scripts/letter_panel.gd")
 const SfxScript := preload("res://scripts/sfx.gd")
 const BrianScript := preload("res://scripts/brian.gd")
 const HiveViewScript := preload("res://scripts/hive_view.gd")
+const ShopViewScript := preload("res://scripts/shop_view.gd")
 const L := preload("res://scripts/brian_lines.gd")
 const SAVE_PATH := "user://hive_words.cfg"
 
@@ -36,7 +37,7 @@ const RULES := (
 	+ "7+ letters: [b]Wax Cannon[/b] tower\n"
 	+ "Pangram (all 7 letters): a new [b]queen[/b]. Tap an empty stand to split the hive: she moves in with frames of brood and honey from the selected hive.\n\n"
 	+ "Honey is your health [i]and[/i] your money. Lose every hive and the run is over. Survive 10 waves and the black bear to win.\n\n"
-	+ "Tap a hive to choose where new bees go. Tap it again (or [b]Open hive[/b]) to add boxes and set frames to brood or honey. Words spelled during a wave count half."
+	+ "Tap a hive to choose where new bees go. Tap it again (or [b]Open hive[/b]) to set frames to brood or honey. Between waves, the [b]Shop[/b] sells honey and buys boxes, medicine and gear. Words spelled during a wave count half."
 )
 const KIND_LABEL := {
 	"comb": "Wax comb", "worker": "Worker bee", "soldier": "Soldier bee",
@@ -90,6 +91,9 @@ var overlay_button: Button
 var overlay_action := ""
 var guide_button: Button
 var open_button: Button
+var shop_button: Button
+var shop_view: Control
+var cash := 0
 var hive_view: Control
 
 
@@ -236,6 +240,12 @@ func _build_ui() -> void:
 	hive_view.frame_tapped.connect(_on_frame_tapped)
 	hive_view.add_box.connect(_on_add_box)
 	hive_view.closed.connect(_close_hive)
+	shop_button = _button("Shop", Vector2(14, FIELD_Y + 70), Vector2(160, 50), _open_shop, 20)
+	shop_view = ShopViewScript.new()
+	ui.add_child(shop_view)
+	shop_view.buy.connect(_on_buy)
+	shop_view.sell.connect(_on_sell)
+	shop_view.closed.connect(_close_shop)
 	brian = BrianScript.new()
 	brian.position = Vector2(10, FIELD_Y + FieldScript.SIZE.y - 186)
 	brian.size = Vector2(W - 20, 178)
@@ -378,6 +388,7 @@ func new_run() -> void:
 	drones = 0
 	words_total = 0
 	kills = 0
+	cash = 0
 	unlocked = {}
 	guide_queue = []
 	build_words = 0
@@ -409,6 +420,8 @@ func _start_wave() -> void:
 	phase = "wave"
 	if hive_view.visible:
 		_close_hive()
+	if shop_view.visible:
+		_close_shop()
 	sfx.play("wave")
 	var wave: Dictionary = D.WAVES[wave_index]
 	field.start_wave(wave, wave_index)
@@ -615,7 +628,7 @@ func _build(kind: String, w: String) -> String:
 			if at.is_empty():
 				h.add_honey(2.0)
 				tip("frames_full", [L.FRAMES_FULL])
-				return label + "every frame is drawn, +2 honey. Open the hive to add a box."
+				return label + "every frame is drawn, +2 honey. Buy a box in the shop."
 			var use: String = h.boxes[at[0]]["frames"][at[1]]["use"]
 			field.float_text(h.position + Vector2(0, -70), "+1 %s frame" % use, HONEY)
 			if use == "brood":
@@ -739,6 +752,7 @@ func _open_hive() -> void:
 	sfx.play("tap")
 	_unlock("langstroth")
 	tip("hive_open", L.HIVE_OPEN, true)
+	_refresh()
 
 
 func _close_hive() -> void:
@@ -768,23 +782,139 @@ func _on_frame_tapped(bi: int, fi: int) -> void:
 	_refresh()
 
 
-func _on_add_box(type: String) -> void:
-	var h: Node2D = hive_view.hive
-	if h == null or not h.can_add(type):
+## The hive view's box buttons take you to the shop, where boxes are sold.
+func _on_add_box(_type: String) -> void:
+	if hive_view.hive == null:
 		return
-	var cost: float = D.DEEP_COST if type == "deep" else D.SUPER_COST
-	if not _spend(cost):
-		hive_view.flash("Not enough spare honey for a new box.")
+	field.select_hive(hive_view.hive)
+	_close_hive()
+	_open_shop()
+	shop_view.flash("Deeps and supers are at the top of the list.")
+
+
+# --- Shop -------------------------------------------------------------------------
+
+func _spare_honey() -> float:
+	var t := 0.0
+	for h in field.alive_hives():
+		t += h.spendable()
+	return t
+
+
+func _open_shop() -> void:
+	if phase != "build":
 		return
-	h.add_box(type)
-	sfx.play("comb")
-	if type == "super":
-		tip("first_super", [L.FIRST_SUPER])
-		hive_view.flash("Honey super added. Spell 3-letter words to draw its frames.")
-	else:
-		hive_view.flash("Deep added. Spell 3-letter words to draw its frames.")
-	hive_view.refresh()
+	shop_view.flash("")
+	shop_view.visible = true
+	_refresh_shop()
+	sfx.play("tap")
+	brian.position.y = 1280 - 200
 	_refresh()
+	tip("shop", [L.SHOP_OPEN], true)
+
+
+func _close_shop() -> void:
+	shop_view.visible = false
+	brian.position.y = FIELD_Y + FieldScript.SIZE.y - 186
+	_refresh()
+
+
+## Why an item can't be bought right now ("" = it can).
+func _shop_state(id: String) -> String:
+	var h: Node2D = field.selected_hive()
+	match id:
+		"deep", "super":
+			if h == null or not h.can_add(id):
+				return "Full"
+		"sugar_syrup":
+			if h == null or h.drawn_frames() >= h.total_frames():
+				return "No frame"
+		"pollen_patty":
+			if h == null or (field.bees_of(h, "worker") >= h.worker_cap() and h.soldier_target >= h.soldier_cap()):
+				return "Full"
+		"entrance_reducer", "ant_moat", "wasp_trap":
+			if h == null or h.upgrades.has(id):
+				return "Installed"
+		"mite_treatment":
+			if field.mite_shield:
+				return "Ready"
+		"new_queen":
+			if field.swarm_ready or queens > 0:
+				return "Waiting"
+			if field.empty_slots().is_empty():
+				return "No stand"
+		"bear_fence":
+			if field.upgrades.has("bear_fence"):
+				return "Installed"
+	return ""
+
+
+func _refresh_shop() -> void:
+	var states := {}
+	for item in D.SHOP:
+		states[item["id"]] = _shop_state(item["id"])
+	var h: Node2D = field.selected_hive()
+	shop_view.refresh(cash, int(_spare_honey()), states, "Hive %d" % (h.slot_index + 1) if h else "no hive")
+	_refresh()
+
+
+func _on_sell(amount: int) -> void:
+	if not _spend(float(amount)):
+		shop_view.flash("Not enough spare honey (the last 10% of each hive is protected).")
+		return
+	cash += int(amount * D.HONEY_PRICE)
+	sfx.play("comb")
+	shop_view.flash("Sold %d honey at the farmers' market for $%d." % [amount, int(amount * D.HONEY_PRICE)])
+	_refresh_shop()
+
+
+func _on_buy(id: String) -> void:
+	var item: Dictionary = {}
+	for it in D.SHOP:
+		if it["id"] == id:
+			item = it
+	if item.is_empty() or _shop_state(id) != "" or cash < item["price"]:
+		return
+	cash -= item["price"]
+	var h: Node2D = field.selected_hive()
+	var msg := "Bought %s." % item["name"]
+	match id:
+		"deep", "super":
+			h.add_box(id)
+			if id == "super":
+				tip("first_super", [L.FIRST_SUPER])
+				msg = "Honey super on Hive %d. Spell 3-letter words to draw its frames." % (h.slot_index + 1)
+			else:
+				msg = "Deep on Hive %d. Spell 3-letter words to draw its frames." % (h.slot_index + 1)
+		"sugar_syrup":
+			h.draw_next_frame()
+			h.add_honey(D.SUGAR_SYRUP_HONEY)
+			msg = "Sugar syrup: the bees drew a new frame of comb."
+		"pollen_patty":
+			if field.bees_of(h, "worker") < h.worker_cap():
+				field.spawn_bee(h, "worker")
+			if h.soldier_target < h.soldier_cap():
+				h.soldier_target += 1
+				field.spawn_bee(h, "soldier")
+			msg = "Pollen patty: new bees are hatching."
+		"entrance_reducer", "ant_moat", "wasp_trap":
+			h.upgrades[id] = true
+			msg = "%s installed on Hive %d." % [item["name"], h.slot_index + 1]
+		"mite_treatment":
+			var n: int = field.clear_mites()
+			field.mite_shield = true
+			msg = "Treated: mites cleared from %d workers, and none next wave." % n
+		"new_queen":
+			queens += 1
+			msg = _try_mate()
+			_unlock("queen")
+		"bear_fence":
+			field.upgrades["bear_fence"] = true
+			msg = "Electric fence up around the bee yard. Let 'em try."
+			tip("bear_fence", [L.BEAR_FENCE])
+	sfx.play("worker")
+	shop_view.flash(msg)
+	_refresh_shop()
 
 
 func _mite_check() -> void:
@@ -799,6 +929,10 @@ func _mite_check() -> void:
 
 func _unhandled_input(ev: InputEvent) -> void:
 	if ev is InputEventKey and ev.pressed and not ev.echo:
+		if shop_view.visible and not overlay.visible:
+			if ev.keycode == KEY_ESCAPE:
+				_close_shop()
+			return
 		if hive_view.visible and not overlay.visible:
 			if ev.keycode in [KEY_ESCAPE, KEY_ENTER, KEY_KP_ENTER, KEY_SPACE]:
 				_close_hive()
@@ -822,7 +956,7 @@ func _unhandled_input(ev: InputEvent) -> void:
 	var pos := Vector2.INF
 	if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
 		pos = ev.position
-	if pos == Vector2.INF or overlay.visible or hive_view.visible:
+	if pos == Vector2.INF or overlay.visible or hive_view.visible or shop_view.visible:
 		return
 	var fp: Vector2 = pos - field.position
 	if fp.y < 0 or fp.y > FieldScript.SIZE.y:
@@ -877,6 +1011,8 @@ func _on_field_event(kind: String, data: Dictionary) -> void:
 			tip("varroa", L.VARROA, true)
 			_unlock("varroa")
 			toast("Varroa mites! Infested workers weaken. Use a mite check.", 3.5)
+		"mites_blocked":
+			toast("The mite treatment worked: no varroa this wave.", 3.0)
 		"nectar":
 			nectar_this_wave += data["amount"]
 		"foraged":
@@ -927,7 +1063,7 @@ func _color_word() -> void:
 
 
 func _refresh() -> void:
-	honey_label.text = "Honey %d" % int(field.total_honey())
+	honey_label.text = "Honey %d  $%d" % [int(field.total_honey()), cash]
 	wave_label.text = "Wave %d / %d" % [mini(wave_index + 1, D.WAVES.size()), D.WAVES.size()]
 	if phase == "build":
 		wave_label.text += "\nBuild phase"
@@ -942,6 +1078,7 @@ func _refresh() -> void:
 			hive_label.text += "  queens %d drones %d" % [queens, drones]
 	go_button.disabled = phase != "build"
 	open_button.visible = phase == "build" and h != null
+	shop_button.visible = phase == "build" and not hive_view.visible and not shop_view.visible
 	go_button.text = "Release wave %d" % (wave_index + 1) if phase == "build" else "Wave in progress"
 	if phase == "build" and D.WAVES[wave_index].get("boss", false):
 		go_button.text = "Face the black bear"
