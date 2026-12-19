@@ -1,0 +1,59 @@
+class_name BrianLines
+extends RefCounted
+## Everything Beekeeper Brian says. He's an ornery old beekeeper: grumbles a
+## lot, cares a lot, never mean to the player. Each entry is [text, mood].
+## Moods: grumpy, pleased, alarmed.
+
+const INTRO := [
+	["Well, look who finally showed up. Name's [b]Brian[/b]. Been keepin' bees since before your folks were born, and I don't repeat myself. Much.", "grumpy"],
+	["Every critter in this meadow wants our honey. We stop 'em with [b]words[/b]. Don't look at me like that, it works.", "grumpy"],
+	["Tap the letters to spell a word, then hit [b]Enter[/b]. Three letters or more, and it [b]has[/b] to use the gold one in the middle. Go on. I'm not gettin' any younger.", "grumpy"],
+]
+
+const RETURNING := [
+	["Back again? Fine. The bees missed you. I didn't.", "grumpy"],
+	["Same meadow, new letters. Try not to feed the bear this time.", "grumpy"],
+	["Hmph. Let's see if you remember anything I taught you.", "grumpy"],
+]
+
+# First time each word length pays off.
+const FIRST_KIND := {
+	"comb": ["Three letters makes [b]honeycomb[/b]. More comb, more room for honey, more room for bees. Boring? Sure. So's a full pantry, till winter.", "pleased"],
+	"worker": ["Four letters hatches a [b]worker[/b]. During a wave she'll fly out to the flowers for nectar and turn it into honey. Hardest workers in the meadow. Present company excluded.", "pleased"],
+	"soldier": ["Five or six letters gets you a [b]soldier[/b]. She stings once and that's it for her, same as real honey bees. Brave little things. Don't waste 'em.", "pleased"],
+	"tower": ["Seven letters or more? Well, well. That's a [b]Wax Cannon[/b]. Spell more long words and it gets meaner. Like me.", "pleased"],
+	"queen": ["A [b]pangram[/b]! All seven letters! That's a new [b]queen[/b]. She needs a [b]drone[/b] to mate, and you get drones from words with a repeated letter. Then she swarms off to start a new hive.", "alarmed"],
+}
+
+const RELEASE_PROMPT := ["That'll do for now. When you're done dawdlin', hit [b]Release the wave[/b]. Spelling during a wave still works, but it only counts half.", "grumpy"]
+
+const FIRST_INVALID := [
+	["That ain't a word. No harm done, the bees don't keep score. I do, but they don't.", "grumpy"],
+]
+
+const FIRST_ENEMY := {
+	"yellowjacket": ["[b]Yellowjackets![/b] Wasps, not bees, and they hunt our girls. Soldiers near the hive will go after 'em.", "alarmed"],
+	"ant": ["[b]Ants[/b]. They'll march in, grab honey, and run. Sting 'em before they reach the edge and you get the honey back.", "alarmed"],
+	"raccoon": ["A [b]raccoon[/b]. Clever little bandit. Grabs a big pawful of honey and runs. Don't let it get away.", "alarmed"],
+	"opossum": ["[b]Opossum[/b]. Slow as molasses, but it'll sit by the hive and eat till it's gone. Keep soldiers comin'.", "alarmed"],
+	"bear": ["Told ya. [b]BEAR[/b]. She eats honey AND smashes boxes. Every soldier, every cannon, every word you got. Now!", "alarmed"],
+}
+
+const FIRST_STEAL := ["Hey! That's OUR honey! Soldiers stop thieves best. Get a few more five-letter words in there.", "alarmed"]
+const LOW_HONEY := ["Honey's runnin' low. Remember, honey's your hive's health too. Spell some short words and quit spendin'.", "alarmed"]
+const HIVE_FALLEN := ["We lost a hive. Happens to the best of us. Keep the others standing.", "grumpy"]
+
+const WAVE_ONE_DONE := [
+	["Not bad. See all that? Your workers carried nectar home, and the hive turned it into honey. Real bees fan their wings to dry it out, then cap it with wax.", "pleased"],
+	["Now [b]tap a hive[/b] to pick where new bees go, and get spellin'. Same words work again every wave.", "grumpy"],
+]
+
+const VARROA := [
+	["Ugh. [b]Varroa mites[/b]. Nasty little bloodsuckers ride on the workers and make 'em sick. That's real, kid. Biggest pest honey bees have got.", "alarmed"],
+	["Hit [b]Mite check[/b] before they spread. Real beekeepers check their hives for mites all the time. I check twice. Then once more.", "grumpy"],
+]
+
+const SWARM_READY := ["Queen's mated. [b]Tap a glowing slot[/b] and she'll swarm there with half the workers. That's how real colonies make new ones.", "pleased"]
+
+const WIN := ["Well I'll be. You ran off a bear with a dictionary. ...I suppose you can come back tomorrow.", "pleased"]
+const LOSE := ["Hmph. Bees don't quit, and neither do beekeepers. Dust yourself off and try again.", "grumpy"]

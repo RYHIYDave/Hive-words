@@ -460,6 +460,7 @@ func on_enemy_escaped(e: Node2D) -> void:
 func on_honey_stolen(e: Node2D, h: Node2D, amount: float) -> void:
 	if amount > 0.0:
 		float_text(h.position + Vector2(0, -50), "-%d" % int(ceil(amount)), Color(1, 0.5, 0.3), 18)
+		event.emit("honey_stolen", {"amount": amount})
 
 
 func on_nectar_delivered(h: Node2D, amount: float) -> void:
