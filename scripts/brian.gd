@@ -11,33 +11,43 @@ var queue: Array = []
 var label: RichTextLabel
 var hint: Label
 var showing := false
-var mood := "grumpy"        # grumpy, pleased, alarmed
+var mood := "grumpy"        # base mood: grumpy, pleased, alarmed
 var blink := 0.0
 var talk := 0.0
-# Optional illustrated portraits (res://art/brian_<mood>.png). When present
-# they replace the code-drawn face; otherwise the drawing is used.
+# Illustrated portraits (res://art/brian_<face>.png). When none load, the
+# code-drawn face is used instead.
 var portraits := {}
-# Each mood has several faces; Brian picks one he didn't just use, so the
-# same picture doesn't keep coming back.
-const FACES := {
-	"grumpy": ["grumpy", "skeptical"],
-	"pleased": ["pleased", "laughing", "wink"],
-	"alarmed": ["alarmed", "worried"],
+# Every face Brian has, and the base mood it belongs to. A line names either a
+# specific face (so the picture matches what he's saying) or a base mood, in
+# which case he picks one of that mood's faces he didn't just use.
+const FACE_MOOD := {
+	"grumpy": "grumpy", "skeptical": "grumpy", "stern": "grumpy", "eyeroll": "grumpy",
+	"suspicious": "grumpy", "exasperated": "grumpy", "sigh": "grumpy", "angry": "grumpy",
+	"determined": "grumpy", "sleepy": "grumpy", "thinking": "grumpy", "confused": "grumpy",
+	"pleased": "pleased", "laughing": "pleased", "wink": "pleased", "proud": "pleased",
+	"teaching": "pleased", "sly": "pleased", "excited": "pleased", "chuckle": "pleased",
+	"impressed": "pleased", "warm": "pleased", "thumbsup": "pleased", "mischief": "pleased",
+	"nostalgic": "pleased", "shrug": "pleased", "pointing": "pleased",
+	"alarmed": "alarmed", "worried": "alarmed", "surprised": "alarmed", "sad": "alarmed",
+	"nervous": "alarmed",
 }
 var face := "grumpy"
 
 
 func _pick_face() -> void:
-	var options: Array = FACES.get(mood, [mood]).filter(func(f): return portraits.has(f) and f != face)
-	if options.is_empty():
+	if portraits.has(mood):
 		face = mood
 	else:
-		face = options[randi() % options.size()]
+		var options: Array = FACE_MOOD.keys().filter(
+			func(f): return FACE_MOOD[f] == mood and portraits.has(f) and f != face)
+		face = options[randi() % options.size()] if not options.is_empty() else mood
+	# The code-drawn fallback only knows the three base moods.
+	mood = FACE_MOOD.get(mood, "grumpy")
 
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	for m in ["grumpy", "skeptical", "pleased", "laughing", "wink", "alarmed", "worried"]:
+	for m in FACE_MOOD:
 		var path := "res://art/brian_%s.png" % m
 		if ResourceLoader.exists(path):
 			portraits[m] = load(path)

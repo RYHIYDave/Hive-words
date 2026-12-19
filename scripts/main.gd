@@ -476,19 +476,19 @@ func _tutorial(step: String, before: Array = []) -> void:
 	var panel_rect := Rect2(W / 2 - 60, FIELD_Y + FieldScript.SIZE.y + 134 + 105, 120, 120)
 	match step:
 		"spell":
-			lines.append([L.TUT_SPELL, "grumpy"])
+			lines.append([L.TUT_SPELL, "teaching"])
 			pointer.point_at(panel_rect, false)
 		"soldier":
-			lines.append([L.TUT_SOLDIER, "pleased"])
+			lines.append([L.TUT_SOLDIER, "impressed"])
 			pointer.point_at(panel_rect, false)
 		"hive":
-			lines.append([L.TUT_HIVE, "grumpy"])
+			lines.append([L.TUT_HIVE, "pointing"])
 			pointer.point_at(Rect2(open_button.position, open_button.size))
 		"inhive":
-			lines.append([L.TUT_INHIVE, "grumpy"])
+			lines.append([L.TUT_INHIVE, "thinking"])
 			pointer.point_at(Rect2())
 		"day":
-			lines.append([L.TUT_DAY, "alarmed"])
+			lines.append([L.TUT_DAY, "determined"])
 			pointer.point_at(Rect2())
 		_:
 			pointer.point_at(Rect2())
