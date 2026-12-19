@@ -8,6 +8,7 @@ const INTRO := [
 	["Well, look who finally showed up. Name's [b]Brian[/b]. Been keepin' bees since before your folks were born, and I don't repeat myself. Much.", "grumpy"],
 	["Every critter in this meadow wants our honey. We stop 'em with [b]words[/b]. Don't look at me like that, it works.", "grumpy"],
 	["Tap the letters to spell a word, then hit [b]Enter[/b]. Three letters or more, and it [b]has[/b] to use the gold one in the middle. Go on. I'm not gettin' any younger.", "grumpy"],
+	["Up before the sun, like a real beekeeper. Mornin's for spellin' and fixin' hives. Every word costs honey, so spend it smart.", "pleased"],
 ]
 
 const RETURNING := [
@@ -26,7 +27,9 @@ const FIRST_KIND := {
 	"queen": ["A [b]pangram[/b]! All seven letters! That's a new [b]queen[/b]. Now we can [b]split[/b] the hive and start a whole new colony.", "alarmed"],
 }
 
-const RELEASE_PROMPT := ["That'll do for now. When you're done dawdlin', hit [b]Release the wave[/b]. Spelling during a wave still works, but it only counts half.", "grumpy"]
+const RELEASE_PROMPT := ["Every bee you raise eats honey. Can't make more by starin' at 'em. When you're done, hit [b]Start the day[/b] and let the foragers fly. Words still work in daylight, half value.", "grumpy"]
+
+const OUT_OF_HONEY := ["Pantry's bare. Bees don't fly in the dark and they don't fly for free. Hit [b]Start the day[/b] and they'll bring nectar home.", "grumpy"]
 
 const FIRST_INVALID := [
 	["That ain't a word. No harm done, the bees don't keep score. I do, but they don't.", "grumpy"],
