@@ -8,9 +8,10 @@ const TEX := {
 	"worker": preload("res://art/bees/top_forager.png"),
 	"soldier": preload("res://art/bees/top_worker2.png"),
 	"nurse": preload("res://art/bees/top_nurse.png"),
-	"young": preload("res://art/bees/top_nurse2.png"),
+	"young": preload("res://art/bees/top_nurse.png"),
 }
-const ROWS := [["soldier", "Guards"], ["worker", "Foragers"], ["nurse", "Nurses"]]
+# New bees ("young") start out as nurses and move to the guard row at dawn.
+const ROWS := [["soldier", "Guards"], ["worker", "Foragers"], ["young", "Nurses"]]
 const ROW_H := 32.0
 const LABEL_W := 84.0
 const ICON := 30.0
@@ -65,49 +66,35 @@ func _draw() -> void:
 	var y := 0.0
 	for row in ROWS:
 		var kind: String = row[0]
-		var row_c: Array = counts.get(kind, [0, 0])
-		var have: int = row_c[0]
-		var cap: int = row_c[1]
-		# Guards row also holds young bees, who become guards in the morning.
-		var young: int = row_c[2] if row_c.size() > 2 else 0
-		var grow := kind == "soldier"
-		var lit := preview == kind or (pop_t > 0.0 and pop_kind == kind) \
-			or (grow and (preview == "young" or (pop_t > 0.0 and pop_kind == "young")))
+		var have: int = counts.get(kind, [0, 0])[0]
+		var cap: int = counts.get(kind, [0, 0])[1]
+		var lit := preview == kind or (pop_t > 0.0 and pop_kind == kind)
 		draw_string(font, Vector2(0, y + 20), row[1], HORIZONTAL_ALIGNMENT_LEFT, LABEL_W, 15,
 			GLOW if lit else Color(1, 0.95, 0.82))
-		var n := maxi(cap, have + young)
+		var n := maxi(cap, have)
 		var step := minf(ICON + 2.0, (size.x - LABEL_W) / maxf(n, 1))
 		for i in n:
 			var c := Vector2(LABEL_W + step * i + step / 2.0, y + ROW_H / 2.0)
-			var is_young := grow and i >= have and i < have + young
-			var filled := i < have or is_young
-			var scale := 0.7 if is_young else 1.0
+			var filled := i < have
+			var scale := 1.0
 			var glow := 0.0
-			var tex_kind := kind
-			var next := have + young if grow else have
-			if (preview == kind or (grow and preview == "young")) and i == next and next < cap:
+			if preview == kind and i == have and have < cap:
 				glow = 0.5 + 0.5 * pulse          # the slot this word would fill
-				if preview == "young":
-					tex_kind = "young"
-					scale = 0.7
-			var pk := "young" if is_young else kind
-			if pop_t > 0.0 and pop_kind == pk and i == (have + young if is_young else have) - 1:
+			if pop_t > 0.0 and pop_kind == kind and i == have - 1:
 				var k := pop_t / 0.8
-				scale *= 1.0 + 0.8 * k
+				scale = 1.0 + 0.8 * k
 				glow = k
-			if is_young:
-				tex_kind = "young"
 			if glow > 0.0:
 				draw_circle(c, ICON * 0.62 * scale, Color(GLOW, 0.45 * glow))
 			if filled or glow > 0.0:
-				var t: Texture2D = TEX[tex_kind]
+				var t: Texture2D = TEX[kind]
 				var s := ICON * scale / maxf(t.get_width(), t.get_height())
 				var sz := Vector2(t.get_width(), t.get_height()) * s
 				draw_texture_rect(t, Rect2(c - sz / 2.0, sz), false,
 					Color(1, 1, 1, 1.0 if filled else 0.55))
 			else:
 				draw_arc(c, ICON * 0.36, 0, TAU, 20, Color(1, 0.9, 0.7, 0.35), 1.5)
-		if (preview == kind or (grow and preview == "young")) and (have + (young if grow else 0)) >= cap:
+		if preview == kind and have >= cap:
 			draw_string(font, Vector2(size.x - 60, y + 20), "full", HORIZONTAL_ALIGNMENT_RIGHT, 58, 13, Color(1, 0.6, 0.5))
 		y += ROW_H
 	# Frames: one little bar per frame, bottom box first.

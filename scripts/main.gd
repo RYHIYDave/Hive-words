@@ -35,14 +35,14 @@ const QUIPS := {
 }
 const RULES := (
 	"[b]Spell words to grow your colony.[/b] Every word must use the [color=#c77800]center letter[/color] and be 3+ letters long.\n\n"
-	+ "3 letters: [b]young bee[/b] (grows into a guard by the next morning; guards sting one predator, then die)\n"
+	+ "3 letters: a [b]new bee[/b]. New bees nurse the brood (fallen guards re-hatch faster) and become guards the next morning\n"
 	+ "4 letters: [b]forager[/b] (a worker who fetches nectar and makes honey)\n"
-	+ "5 letters: [b]nurse bee[/b] (raises brood: fallen guards re-hatch faster, and free between waves)\n"
+	+ "5 letters: a [b]guard bee[/b] right now (stings one predator, then dies)\n"
 	+ "6 letters: [b]wax comb[/b] on an empty frame, for when the frames fill up\n"
 	+ "7 letters: a [b]flower[/b] to plant.  8+ letters: [b]Wax Cannon[/b]\n"
 	+ "Pangram (all 7 letters): a new [b]queen[/b]. Tap an empty stand to split the hive: she moves in with frames of brood and honey from the selected hive. Words with a repeated letter raise [b]drones[/b]: she mates with up to 3 of them, and the more she meets, the faster she lays.\n\n"
 	+ "Honey is your health [i]and[/i] your money. Lose every hive and the run is over. Survive 10 waves and the black bear to win.\n\n"
-	+ "Tap a hive to choose where new bees go. Tap it again (or [b]Open hive[/b]) to set frames to brood or honey. Between waves, the [b]Shop[/b] sells honey and buys boxes, medicine and gear. Words spelled during a wave count half."
+	+ "Tap a hive to choose where new bees go. Tap it again to open it and set frames to brood or honey. At dawn the [b]Shop[/b] sells honey and buys boxes, medicine and gear."
 )
 const KIND_LABEL := {
 	"comb": "Wax comb", "worker": "Forager bee", "soldier": "Guard bee", "flower": "Flower",
@@ -107,7 +107,6 @@ var overlay_body: RichTextLabel
 var overlay_button: Button
 var overlay_action := ""
 var guide_button: Button
-var open_button: Button
 var shop_button: Button
 var shop_view: Control
 var words_view: Control
@@ -124,6 +123,8 @@ var kills_today := 0
 var best_len_today := 0
 var best_combo_today := 0
 var goal_label: Label
+var goals_button: Button
+var goals_time := 0.0        # seconds the goal list stays open after a tap
 var overlay_alt: Button
 var flash_rect: ColorRect
 # First-run walkthrough: "" when off, else spell, soldier, hive, inhive, start, day.
@@ -150,24 +151,11 @@ func _ready() -> void:
 func _build_theme() -> void:
 	var t := Theme.new()
 	t.default_font_size = 22
-	var b := StyleBoxFlat.new()
-	b.bg_color = Color(1, 0.86, 0.45)
-	b.border_color = Color(0.72, 0.45, 0.08)
-	b.set_border_width_all(3)
-	b.set_corner_radius_all(14)
-	b.content_margin_left = 12
-	b.content_margin_right = 12
-	var bh := b.duplicate()
-	bh.bg_color = Color(1, 0.9, 0.58)
-	var bp := b.duplicate()
-	bp.bg_color = Color(0.95, 0.72, 0.25)
-	var bd := b.duplicate()
-	bd.bg_color = Color(0.85, 0.82, 0.75)
-	bd.border_color = Color(0.6, 0.58, 0.52)
-	t.set_stylebox("normal", "Button", b)
-	t.set_stylebox("hover", "Button", bh)
-	t.set_stylebox("pressed", "Button", bp)
-	t.set_stylebox("disabled", "Button", bd)
+	# Buttons are rounded beeswax with a darker lip, so they read as pressable.
+	t.set_stylebox("normal", "Button", _tex_box("btn_wax", 6))
+	t.set_stylebox("hover", "Button", _tex_box("btn_wax_hover", 6))
+	t.set_stylebox("pressed", "Button", _tex_box("btn_wax_pressed", 2))
+	t.set_stylebox("disabled", "Button", _tex_box("btn_wax_disabled", 4))
 	t.set_stylebox("focus", "Button", StyleBoxEmpty.new())
 	t.set_color("font_color", "Button", INK)
 	t.set_color("font_hover_color", "Button", INK)
@@ -176,6 +164,41 @@ func _build_theme() -> void:
 	t.set_color("font_color", "Label", INK)
 	t.set_color("default_color", "RichTextLabel", INK)
 	ui_theme = t
+
+
+## A nine-slice box from art/ui/<name>.png. `lip` is the darker bottom edge,
+## kept out of the text area so labels sit in the middle of the face.
+func _tex_box(name: String, lip: int) -> StyleBoxTexture:
+	var s := StyleBoxTexture.new()
+	s.texture = load("res://art/ui/%s.png" % name)
+	s.set_texture_margin_all(24)
+	s.content_margin_left = 12
+	s.content_margin_right = 12
+	s.content_margin_top = 4
+	s.content_margin_bottom = 4 + lip
+	return s
+
+
+## Dark wooden sign buttons for things that sit on the meadow.
+func _wood_button(b: Button) -> Button:
+	b.add_theme_stylebox_override("normal", _tex_box("btn_wood", 5))
+	b.add_theme_stylebox_override("hover", _tex_box("btn_wood", 5))
+	b.add_theme_stylebox_override("pressed", _tex_box("btn_wood_pressed", 2))
+	for c in ["font_color", "font_hover_color", "font_pressed_color"]:
+		b.add_theme_color_override(c, Color(1, 0.9, 0.65))
+	return b
+
+
+func _tiled(tex: String, pos: Vector2, sz: Vector2) -> TextureRect:
+	var r := TextureRect.new()
+	r.texture = load("res://art/ui/%s.png" % tex)
+	r.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	r.stretch_mode = TextureRect.STRETCH_TILE
+	r.position = pos
+	r.size = sz
+	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ui.add_child(r)
+	return r
 
 
 func _label(text: String, pos: Vector2, sz: Vector2, fs: int, align := HORIZONTAL_ALIGNMENT_LEFT) -> Label:
@@ -225,7 +248,8 @@ func _build_ui() -> void:
 	ui.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	layer.add_child(ui)
 	# Top bar
-	_rect(Vector2(0, 0), Vector2(W, TOP_H), Color(0.3, 0.18, 0.05))
+	_tiled("wood_dark", Vector2(0, 0), Vector2(W, TOP_H))
+	_rect(Vector2(0, TOP_H - 4), Vector2(W, 4), Color(0.16, 0.08, 0.02))
 	honey_label = _label("", Vector2(16, 0), Vector2(300, TOP_H), 28)
 	honey_label.add_theme_color_override("font_color", HONEY)
 	wave_label = _label("", Vector2(230, 0), Vector2(290, TOP_H), 22, HORIZONTAL_ALIGNMENT_CENTER)
@@ -247,12 +271,12 @@ func _build_ui() -> void:
 	ui.add_child(boss_bar)
 	# Bottom area
 	var by := FIELD_Y + FieldScript.SIZE.y
-	_rect(Vector2(0, by), Vector2(W, 1280 - by), PANEL_BG)
-	_rect(Vector2(0, by), Vector2(W, 4), Color(0.72, 0.45, 0.08))
+	_tiled("wood_white", Vector2(0, by), Vector2(W, 1280 - by))
+	_rect(Vector2(0, by), Vector2(W, 6), Color(0.45, 0.27, 0.06))
 	word_label = _label("", Vector2(16, by + 8), Vector2(W - 32, 60), 44, HORIZONTAL_ALIGNMENT_CENTER)
 	result_label = _label("", Vector2(16, by + 66), Vector2(W - 32, 40), 20, HORIZONTAL_ALIGNMENT_CENTER)
 	# The last few words found, newest first.
-	recent_label = _label("", Vector2(16, by + 104), Vector2(W - 32, 28), 19, HORIZONTAL_ALIGNMENT_CENTER)
+	recent_label = _label("", Vector2(16, by + 104), Vector2(W - 190, 28), 19, HORIZONTAL_ALIGNMENT_LEFT)
 	recent_label.add_theme_color_override("font_color", Color(0.55, 0.36, 0.08))
 	panel = PanelScript.new()
 	panel.position = Vector2(W / 2 - 170, by + 134)
@@ -271,19 +295,18 @@ func _build_ui() -> void:
 	toast_label.add_theme_color_override("font_color", Color.WHITE)
 	toast_label.add_theme_color_override("font_outline_color", Color(0.2, 0.1, 0))
 	toast_label.add_theme_constant_override("outline_size", 8)
-	open_button = _button("Open hive", Vector2(14, FIELD_Y + 12), Vector2(160, 50), _open_hive, 20)
 	hive_view = HiveViewScript.new()
 	ui.add_child(hive_view)
 	hive_view.frame_tapped.connect(_on_frame_tapped)
 	hive_view.add_box.connect(_on_add_box)
 	hive_view.closed.connect(_close_hive)
-	shop_button = _button("Shop", Vector2(14, FIELD_Y + 70), Vector2(160, 50), _open_shop, 20)
+	shop_button = _wood_button(_button("Shop", Vector2(W - 134, FIELD_Y + 12), Vector2(120, 50), _open_shop, 20))
 	shop_view = ShopViewScript.new()
 	ui.add_child(shop_view)
 	shop_view.buy.connect(_on_buy)
 	shop_view.sell.connect(_on_sell)
 	shop_view.closed.connect(_close_shop)
-	words_button = _button("Words", Vector2(W - 194, FIELD_Y + 12), Vector2(180, 50), _open_words, 20)
+	words_button = _button("Words", Vector2(W - 160, FIELD_Y + FieldScript.SIZE.y + 100), Vector2(146, 36), _open_words, 17)
 	words_view = WordsViewScript.new()
 	ui.add_child(words_view)
 	words_view.closed.connect(_close_words)
@@ -315,7 +338,8 @@ func _build_ui() -> void:
 	card_box.add_child(hive_gauge)
 	hive_card.add_child(card_box)
 	ui.add_child(hive_card)
-	goal_label = _label("", Vector2(184, FIELD_Y + 8), Vector2(W - 184 - 200, 66), 17, HORIZONTAL_ALIGNMENT_CENTER)
+	goals_button = _wood_button(_button("Goals", Vector2(14, FIELD_Y + 12), Vector2(150, 50), _toggle_goals, 18))
+	goal_label = _label("", Vector2(14, FIELD_Y + 68), Vector2(420, 80), 18, HORIZONTAL_ALIGNMENT_LEFT)
 	goal_label.add_theme_color_override("font_color", Color.WHITE)
 	goal_label.add_theme_color_override("font_outline_color", Color(0.2, 0.1, 0))
 	goal_label.add_theme_constant_override("outline_size", 6)
@@ -491,7 +515,8 @@ func _tutorial(step: String, before: Array = []) -> void:
 			pointer.point_at(panel_rect, false)
 		"hive":
 			lines.append([L.TUT_HIVE, "pointing"])
-			pointer.point_at(Rect2(open_button.position, open_button.size))
+			var hp: Vector2 = field.position + field.hives[0].position
+			pointer.point_at(Rect2(hp - Vector2(50, 90), Vector2(100, 110)))
 		"inhive":
 			lines.append([L.TUT_INHIVE, "thinking"])
 			pointer.point_at(Rect2())
@@ -742,6 +767,9 @@ func _update_goals() -> void:
 		var prog := "" if done or g["need"] <= 1 or g["id"] in ["long", "combo"] else " %d/%d" % [g["have"], g["need"]]
 		parts.append(("DONE  " if done and g["id"] != "nosteal" else "") + g["text"] + prog)
 	goal_label.text = "\n".join(parts) if not goals.is_empty() else ""
+	if goals_button:
+		var done := goals.filter(func(g): return g["have"] >= g["need"]).size()
+		goals_button.text = "Goals %d/%d" % [done, goals.size()]
 
 
 func _start_wave() -> void:
@@ -983,7 +1011,7 @@ func _submit() -> void:
 	words_this_wave += 1
 	recent.push_front(w.to_upper())
 	recent = recent.slice(0, 4)
-	recent_label.text = "Recent:  " + "   ".join(recent)
+	recent_label.text = "   ".join(recent)
 	if phase == "build":
 		build_words += 1
 	var pangram := puzzle.is_pangram(w)
@@ -1132,7 +1160,13 @@ func _grow_young() -> void:
 		h.young = 0
 	if grown > 0:
 		tip("kind_soldier", [L.FIRST_KIND["soldier"]])
-		toast("%d young bee%s grew up overnight and took guard duty." % [grown, "" if grown == 1 else "s"], 3.0)
+		toast("%d nurse bee%s grew up overnight and took guard duty." % [grown, "" if grown == 1 else "s"], 3.0)
+
+
+func _toggle_goals() -> void:
+	goals_time = 0.0 if goals_time > 0.0 else 5.0
+	sfx.play("tap")
+	_refresh()
 
 
 ## Keeps the hive card up for a moment so the new bee or frame pops in on it.
@@ -1650,13 +1684,13 @@ func _close_words() -> void:
 func _refresh() -> void:
 	if words_button and puzzle:
 		words_button.text = "Words %d/%d" % [puzzle.found_this_wave.size(), puzzle.words.size()]
-		words_button.visible = not (hive_view.visible or shop_view.visible or words_view.visible)
 	honey_label.text = "Honey %d  $%d" % [int(field.total_honey()), cash]
 	wave_label.text = "%s, day %d / %d" % [D.SEASON, mini(wave_index + 1, D.WAVES.size()), D.WAVES.size()]
 	if phase == "build":
 		wave_label.text += "\nDawn  0:%02d" % int(ceil(dawn_left))
 	elif phase == "wave":
-		wave_label.text += "\n" + ("Dusk is coming" if field.day_progress() >= 1.0 else "Daytime %d%%" % int(field.day_progress() * 100.0))
+		var dp: float = field.day_progress()
+		wave_label.text += "\n" + ("Dusk is coming" if dp >= 1.0 else ("Morning" if dp < 0.34 else ("Midday" if dp < 0.67 else "Afternoon")))
 	elif phase == "tally":
 		wave_label.text += "\nDusk"
 	var h: Node2D = field.selected_hive()
@@ -1666,13 +1700,15 @@ func _refresh() -> void:
 		var GOLD := "[color=#ffd23f][b]"
 		var END := "[/b][/color]"
 		hive_gauge.show_hive(h, {
-			"soldier": [h.soldier_target, h.soldier_cap(), h.young],
+			"soldier": [h.soldier_target, h.soldier_cap()],
 			"worker": [field.bees_of(h, "worker"), h.worker_cap()],
-			"nurse": [h.nurses, h.nurse_cap()],
+			"young": [h.young + h.nurses, h.young + h.nurses + maxi(h.soldier_cap() - h.soldier_target - h.young, 0)],
 		}, pk)
 		var t := "[center]Hive %d   Honey %d/%d" % [h.slot_index + 1, int(h.honey), int(h.cap())]
+		if pk == "" and _calm():
+			t += "\n[color=#ffe6a8]Tap the hive again to open it[/color]"
 		if h.young > 0:
-			t += "\n[color=#ffe6a8]%d young bee%s: guard%s by morning[/color]" % [h.young, "" if h.young == 1 else "s", "" if h.young == 1 else "s"]
+			t += "\n[color=#ffe6a8]%d new bee%s nursing today, guard%s by morning[/color]" % [h.young, "" if h.young == 1 else "s", "" if h.young == 1 else "s"]
 		var what := {"flower": "+1 flower to plant", "tower": "+1 Wax Cannon", "queen": "a new queen?"}
 		if what.has(pk):
 			t += "\n" + GOLD + what[pk] + END
@@ -1697,10 +1733,12 @@ func _refresh() -> void:
 		hive_card.position = Vector2(clampf(cp.x - sz.x / 2.0, 8.0, W - 8.0 - sz.x), clampf(y, FIELD_Y + 70.0, FIELD_Y + FieldScript.SIZE.y - sz.y - 6.0))
 	var want_card := card_time > 0.0 or _preview_kind() != ""
 	hive_card.visible = want_card and h != null and not (hive_view.visible or shop_view.visible or words_view.visible)
-	goal_label.visible = not (hive_view.visible or shop_view.visible or words_view.visible or overlay.visible)
+	var busy := hive_view.visible or shop_view.visible or words_view.visible or overlay.visible
+	# The day's goals show at dawn, or for a few seconds after tapping Goals.
+	goal_label.visible = not busy and (phase == "build" or goals_time > 0.0)
+	goals_button.visible = not busy and not goals.is_empty()
 	go_button.visible = phase == "build"
 	go_button.disabled = phase != "build"
-	open_button.visible = _calm() and h != null
 	shop_button.visible = _calm() and not hive_view.visible and not shop_view.visible
 	var early := int(dawn_left / D.EARLY_CASH_EVERY)
 	go_button.text = ("Start the day now (+$%d)" % early if early > 0 else "Start the day") if phase == "build" else "Bees out foraging"
@@ -1737,6 +1775,10 @@ func _process(delta: float) -> void:
 	if Engine.get_process_frames() % 6 == 0:
 		_refresh()
 	_sunlight(delta)
+	if goals_time > 0.0:
+		goals_time -= delta
+		if goals_time <= 0.0:
+			_refresh()
 	if card_time > 0.0:
 		card_time -= delta
 		if card_time <= 0.0:

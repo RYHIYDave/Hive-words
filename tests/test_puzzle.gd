@@ -31,9 +31,9 @@ func _init() -> void:
 	expect(p.submit("bad")["ok"], "word works again after wave reset")
 	expect(p.remaining_words().size() == 7, "remaining words excludes used")
 
-	expect(Puzzle.kind_for("cab", false) == "young", "3 letters -> young bee (guard tomorrow)")
+	expect(Puzzle.kind_for("cab", false) == "young", "3 letters -> new bee (nurse today, guard tomorrow)")
 	expect(Puzzle.kind_for("able", false) == "worker", "4 letters -> forager")
-	expect(Puzzle.kind_for("bread", false) == "nurse", "5 letters -> nurse")
+	expect(Puzzle.kind_for("bread", false) == "soldier", "5 letters -> guard now")
 	expect(Puzzle.kind_for("cradle", false) == "comb", "6 letters -> comb")
 	expect(Puzzle.kind_for("cradles", false) == "flower", "7 letters -> flower")
 	expect(Puzzle.kind_for("cradling", false) == "tower", "8 letters -> tower")

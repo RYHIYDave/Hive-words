@@ -102,15 +102,15 @@ func remaining_words() -> Array:
 
 
 ## What a word builds, decided only by the word (design doc mapping table).
-## Returns "young", "worker", "nurse", "comb", "flower", "tower" or "queen".
+## Returns "young", "worker", "soldier", "comb", "flower", "tower" or "queen".
 static func kind_for(word: String, pangram: bool) -> String:
 	if pangram:
 		return "queen"
 	var n := word.length()
 	# The bees you need lots of come from the short words (David): 3 letters
-	# raise a young bee who grows into a guard (internal id "soldier") by the
-	# next morning, so longer words still pay off sooner. 4 makes a forager,
-	# 5 a nurse.
+	# raise a new bee. New bees nurse the brood today and grow into guards
+	# (internal id "soldier") by the next morning. 4 makes a forager, and 5
+	# buys a guard right now, for when trouble is already coming.
 	# Comb is only needed once the frames fill up, so drawing a new frame
 	# takes a longer 6-letter word.
 	if n <= 3:
@@ -118,7 +118,7 @@ static func kind_for(word: String, pangram: bool) -> String:
 	if n == 4:
 		return "worker"
 	if n == 5:
-		return "nurse"
+		return "soldier"
 	if n == 6:
 		return "comb"
 	# Seven plants a flower (a nectar source); eight or more builds a tower.
