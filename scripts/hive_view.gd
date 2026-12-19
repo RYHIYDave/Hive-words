@@ -111,7 +111,7 @@ func flash(text: String) -> void:
 func refresh() -> void:
 	if hive == null:
 		return
-	info.text = "Holds %d honey (has %d). Room for %d workers and %d soldiers.\nComb drawn on %d of %d frames." % [
+	info.text = "Holds %d honey (has %d). Room for %d foragers and %d guards.\nComb drawn on %d of %d frames." % [
 		int(hive.cap()), int(hive.honey), hive.worker_cap(), hive.soldier_cap(),
 		hive.drawn_frames(), hive.total_frames()]
 	deep_button.text = "Buy a deep in the shop" if hive.can_add("deep") else "Deeps full"

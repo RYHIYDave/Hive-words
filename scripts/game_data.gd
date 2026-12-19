@@ -66,7 +66,7 @@ const WORD_COST := {"comb": 1.0, "soldier": 2.0, "worker": 3.0, "nurse": 3.0, "f
 
 # --- The day cycle: dawn (timed, hive work and shopping), day (foraging and
 # attacks, spelling the whole time), dusk (report, market, new letters).
-const DAWN_TIME := 45.0          # seconds of early morning before the bees fly
+const DAWN_TIME := 15.0          # seconds of early morning; the day starts on its own
 const EARLY_CASH_EVERY := 5.0    # $1 for every this many seconds of dawn skipped
 const DAY_MIN := 60.0            # the day lasts at least this long
 const DAY_SPAWN_FRACTION := 0.75 # attackers arrive over this part of the day
@@ -91,7 +91,7 @@ const SHOP := [
 	{"id": "sugar_syrup", "name": "Sugar syrup", "price": 8, "scope": "hive", "once": false,
 	 "desc": "1:1 sugar water. Bees turn it into wax and draw out an empty frame, plus a little honey."},
 	{"id": "pollen_patty", "name": "Pollen patty", "price": 12, "scope": "hive", "once": false,
-	 "desc": "Protein for raising brood. Hatches a worker and a soldier (if there's room)."},
+	 "desc": "Protein for raising brood. Hatches a forager and a guard bee (if there's room)."},
 	{"id": "entrance_reducer", "name": "Entrance reducer", "price": 10, "scope": "hive", "once": true,
 	 "desc": "A smaller door is easier to guard. Thieves steal half as much from this hive."},
 	{"id": "ant_moat", "name": "Ant moat stand", "price": 14, "scope": "hive", "once": true,
@@ -168,6 +168,11 @@ const GUIDE := {
 		"title": "How bees make honey",
 		"text": "Worker bees sip nectar from flowers and carry it home in a honey stomach. In the hive they pass it bee to bee, adding enzymes, then fan their wings to dry it out. When it is thick enough they seal it under wax caps.",
 		"wave_line": "Your workers just did what real bees do: forage, pass, fan, and cap.",
+	},
+	"age_jobs": {
+		"title": "Every worker has a job",
+		"text": "There are no soldier bees. All the bees you raise are worker bees, and a worker's job changes as she ages: she cleans cells first, then nurses larvae, builds comb, guards the entrance, and finally forages for nectar and pollen in her last weeks.",
+		"wave_line": "Workers change jobs with age: nurse, builder, guard, then forager.",
 	},
 	"sting": {
 		"title": "Why a stinging bee dies",

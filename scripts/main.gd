@@ -4,6 +4,7 @@ extends Node
 ## Wave phase: predators attack, the colony defends itself, workers forage.
 
 const D := preload("res://scripts/game_data.gd")
+const IsoScript := preload("res://scripts/iso.gd")
 const PuzzleScript := preload("res://scripts/puzzle.gd")
 const FieldScript := preload("res://scripts/field.gd")
 const PanelScript := preload("res://scripts/letter_panel.gd")
@@ -16,6 +17,7 @@ const Maps := preload("res://scripts/maps.gd")
 const WordsViewScript := preload("res://scripts/words_view.gd")
 const L := preload("res://scripts/brian_lines.gd")
 const PointerScript := preload("res://scripts/pointer.gd")
+const FlyIconScript := preload("res://scripts/fly_icon.gd")
 const SAVE_PATH := "user://hive_words.cfg"
 
 const W := 720.0
@@ -35,16 +37,16 @@ const QUIPS := {
 const RULES := (
 	"[b]Spell words to grow your colony.[/b] Every word must use the [color=#c77800]center letter[/color] and be 3+ letters long.\n\n"
 	+ "3 letters: [b]wax comb[/b] on an empty frame (honey frames store honey, brood frames raise more bees)\n"
-	+ "4 letters: [b]soldier[/b] (stings one predator, then dies)\n"
+	+ "4 letters: [b]guard bee[/b] (an older worker on guard duty: stings one predator, then dies)\n"
 	+ "5 letters: [b]worker[/b] (forages flowers, makes honey, repairs)\n"
-	+ "6 letters: [b]nurse bee[/b] (raises brood: fallen soldiers re-hatch faster, and free between waves)\n"
+	+ "6 letters: [b]nurse bee[/b] (raises brood: fallen guards re-hatch faster, and free between waves)\n"
 	+ "7+ letters: [b]Wax Cannon[/b] tower\n"
 	+ "Pangram (all 7 letters): a new [b]queen[/b]. Tap an empty stand to split the hive: she moves in with frames of brood and honey from the selected hive. Words with a repeated letter raise [b]drones[/b]: she mates with up to 3 of them, and the more she meets, the faster she lays.\n\n"
 	+ "Honey is your health [i]and[/i] your money. Lose every hive and the run is over. Survive 10 waves and the black bear to win.\n\n"
 	+ "Tap a hive to choose where new bees go. Tap it again (or [b]Open hive[/b]) to set frames to brood or honey. Between waves, the [b]Shop[/b] sells honey and buys boxes, medicine and gear. Words spelled during a wave count half."
 )
 const KIND_LABEL := {
-	"comb": "Wax comb", "worker": "Worker bee", "soldier": "Soldier bee", "flower": "Flower",
+	"comb": "Wax comb", "worker": "Forager bee", "soldier": "Guard bee", "flower": "Flower",
 	"tower": "Wax Cannon", "queen": "Queen", "nurse": "Nurse bee",
 }
 
@@ -86,8 +88,10 @@ var result_label: Label
 ## Honey paid for the word being built, refunded if the hive has no room.
 var paid := 0.0
 var fitted := {}
-var hive_label: Label
+var hive_label: RichTextLabel
 var hive_card: PanelContainer
+var recent_label: Label
+var recent: Array = []
 var toast_label: Label
 var toast_time := 0.0
 var go_button: Button
@@ -244,7 +248,10 @@ func _build_ui() -> void:
 	_rect(Vector2(0, by), Vector2(W, 1280 - by), PANEL_BG)
 	_rect(Vector2(0, by), Vector2(W, 4), Color(0.72, 0.45, 0.08))
 	word_label = _label("", Vector2(16, by + 8), Vector2(W - 32, 60), 44, HORIZONTAL_ALIGNMENT_CENTER)
-	result_label = _label("", Vector2(16, by + 70), Vector2(W - 32, 60), 20, HORIZONTAL_ALIGNMENT_CENTER)
+	result_label = _label("", Vector2(16, by + 66), Vector2(W - 32, 40), 20, HORIZONTAL_ALIGNMENT_CENTER)
+	# The last few words found, newest first.
+	recent_label = _label("", Vector2(16, by + 104), Vector2(W - 32, 28), 19, HORIZONTAL_ALIGNMENT_CENTER)
+	recent_label.add_theme_color_override("font_color", Color(0.55, 0.36, 0.08))
 	panel = PanelScript.new()
 	panel.position = Vector2(W / 2 - 170, by + 134)
 	panel.size = Vector2(340, 330)
@@ -289,10 +296,16 @@ func _build_ui() -> void:
 	cs.set_content_margin_all(8)
 	hive_card.add_theme_stylebox_override("panel", cs)
 	hive_card.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	hive_label = Label.new()
-	hive_label.add_theme_font_size_override("font_size", 16)
-	hive_label.add_theme_color_override("font_color", Color(1, 0.95, 0.82))
-	hive_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hive_label = RichTextLabel.new()
+	hive_label.bbcode_enabled = true
+	hive_label.fit_content = true
+	hive_label.scroll_active = false
+	hive_label.autowrap_mode = TextServer.AUTOWRAP_OFF
+	hive_label.custom_minimum_size = Vector2(330, 0)
+	hive_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hive_label.add_theme_font_size_override("normal_font_size", 16)
+	hive_label.add_theme_font_size_override("bold_font_size", 16)
+	hive_label.add_theme_color_override("default_color", Color(1, 0.95, 0.82))
 	hive_card.add_child(hive_label)
 	ui.add_child(hive_card)
 	goal_label = _label("", Vector2(184, FIELD_Y + 8), Vector2(W - 184 - 200, 66), 17, HORIZONTAL_ALIGNMENT_CENTER)
@@ -464,14 +477,15 @@ func _greet() -> void:
 ## pointing at what to tap.
 func _tutorial(step: String, before: Array = []) -> void:
 	tut_step = step
+	field.hold_spawns = step != "day"
 	var lines: Array = before.duplicate()
 	var panel_rect := Rect2(W / 2 - 60, FIELD_Y + FieldScript.SIZE.y + 134 + 105, 120, 120)
 	match step:
 		"spell":
-			lines.append([L.TUT_SPELL % _example(3), "grumpy"])
+			lines.append([L.TUT_SPELL, "grumpy"])
 			pointer.point_at(panel_rect, false)
 		"soldier":
-			lines.append([L.TUT_SOLDIER % _example(4), "pleased"])
+			lines.append([L.TUT_SOLDIER, "pleased"])
 			pointer.point_at(panel_rect, false)
 		"hive":
 			lines.append([L.TUT_HIVE, "grumpy"])
@@ -479,9 +493,6 @@ func _tutorial(step: String, before: Array = []) -> void:
 		"inhive":
 			lines.append([L.TUT_INHIVE, "grumpy"])
 			pointer.point_at(Rect2())
-		"start":
-			lines.append([L.TUT_START, "grumpy"])
-			pointer.point_at(Rect2(go_button.position, go_button.size))
 		"day":
 			lines.append([L.TUT_DAY, "alarmed"])
 			pointer.point_at(Rect2())
@@ -502,16 +513,15 @@ func _tut_event(ev: String) -> void:
 		["hive", "open"]:
 			_tutorial("inhive")
 		["inhive", "close"]:
-			_tutorial("start")
-		["start", "day"], ["hive", "day"], ["inhive", "day"], ["spell", "day"], ["soldier", "day"]:
 			_tutorial("day")
 			tut_step = ""
+			field.hold_spawns = false
 			for id in ["tutorial", "kind_comb", "kind_soldier", "release", "dawn_timer"]:
 				tips_seen[id] = true
 			_save_tips()
 
 
-## A word from today's letters of about n letters, for Brian to suggest.
+## A word from today's letters of about n letters (used by tests/test_tutorial.gd).
 func _example(n: int) -> String:
 	var best := ""
 	for w in puzzle.remaining_words():
@@ -539,6 +549,9 @@ func _next_puzzle() -> void:
 	used_puzzles[i] = true
 	puzzle = PuzzleScript.from_dict(pool[i])
 	panel.set_letters(puzzle.center, puzzle.outer)
+	recent.clear()
+	if recent_label:
+		recent_label.text = ""
 	current = ""
 
 
@@ -568,9 +581,13 @@ func new_run() -> void:
 	pending_flowers = 0
 	buy_letters = false
 	_reset_wave_stats()
-	result_label.text = "Spell words to raise bees. Each word costs honey."
-
-	_start_dawn()
+	result_label.text = ""
+	_pick_goals()
+	_preview_wave()
+	# The first day starts right away: bees forage while Brian shows you around.
+	dawn_left = 0.0
+	phase = "build"
+	_start_wave()
 	_refresh()
 
 
@@ -579,11 +596,31 @@ const DAWN := Color(1.0, 0.82, 0.74)
 var light_tween: Tween
 
 
-func _set_light(c: Color) -> void:
-	if light_tween:
-		light_tween.kill()
-	light_tween = create_tween()
-	light_tween.tween_property(field, "modulate", c, 1.2)
+func _set_light(_c: Color) -> void:
+	pass   # the light now follows the sun every frame (_sunlight)
+
+
+## Light through the day: rosy dawn, white noon, golden late afternoon, dusk.
+const SUN_COLORS := [[0.0, Color(1.0, 0.74, 0.66)], [0.2, Color(1, 0.93, 0.86)], [0.45, Color(1.04, 1.04, 1.0)],
+	[0.7, Color(1.0, 0.92, 0.72)], [0.88, Color(1.0, 0.8, 0.56)], [1.0, Color(0.88, 0.64, 0.56)]]
+
+
+func _sunlight(delta: float) -> void:
+	var p := 0.0
+	if phase == "wave":
+		p = field.day_progress()
+	elif phase == "tally" or phase == "over":
+		p = 1.0
+	# Ease toward the target so the dusk-to-dawn jump is a fade, not a cut.
+	IsoScript.sun_p = lerpf(IsoScript.sun_p, p, minf(1.0, delta * 2.0))
+	var sp: float = IsoScript.sun_p
+	var c: Color = SUN_COLORS[0][1]
+	for i in SUN_COLORS.size() - 1:
+		var a: Array = SUN_COLORS[i]
+		var b: Array = SUN_COLORS[i + 1]
+		if sp >= a[0] and sp <= b[0]:
+			c = (a[1] as Color).lerp(b[1], (sp - a[0]) / (b[0] - a[0]))
+	field.modulate = c
 
 
 const ENEMY_PLURAL := {"yellowjacket": "yellowjackets", "ant": "ant swarms", "raccoon": "raccoons",
@@ -758,7 +795,7 @@ func _wave_cleared() -> void:
 	if colony["repaired"] > 0.5:
 		body += "\n[b]Hive repairs:[/b] +%d by workers" % int(colony["repaired"])
 	if colony["hatched"] > 0:
-		body += "\n[b]Soldiers re-hatched:[/b] %d (%d honey)" % [colony["hatched"], colony["hatched"] * int(D.REHATCH_COST)]
+		body += "\n[b]Guards re-hatched:[/b] %d (%d honey)" % [colony["hatched"], colony["hatched"] * int(D.REHATCH_COST)]
 	if honey_stolen > 0.5:
 		body += "\n[b]Honey stolen:[/b] %d" % int(honey_stolen)
 	body += "\n[b]Bees lost:[/b] %d" % lost_bees
@@ -828,7 +865,7 @@ func _game_over() -> void:
 	mite_button.visible = false
 	var body := "Every hive has fallen. The local critters are very full.\n\n"
 	body += "You reached wave %d and found %d words.\n[b]Score: %d[/b]\n\n" % [wave_index + 1, words_total, words_total * 10 + wave_index * 50]
-	body += "Tip: soldiers (4-letter words) stop thieves, and comb (3-letter words) stores the honey you need for re-hatching."
+	body += "Tip: guard bees (4-letter words) stop thieves, and comb (3-letter words) stores the honey you need for re-hatching."
 	body += "\n\n[i]Brian: %s[/i]" % L.LOSE[0]
 	brian.clear()
 	_show_overlay("The hive has fallen", body, "Try again", "restart")
@@ -843,7 +880,27 @@ func _on_letter(l: String) -> void:
 		return
 	current += l
 	sfx.play("tap")
+	_buzz(12)
 	_refresh_word()
+	_pop(word_label, 1.08)
+
+
+## A short vibration where the device allows it (Android browsers; iPhone
+## Safari ignores web vibration).
+func _buzz(ms: int) -> void:
+	Input.vibrate_handheld(ms)
+
+
+## A quick scale pop on a label, from its center.
+func _pop(c: Control, amount: float, tint := Color.WHITE) -> void:
+	c.pivot_offset = c.size / 2
+	var t := create_tween()
+	t.tween_property(c, "scale", Vector2(amount, amount), 0.06)
+	t.tween_property(c, "scale", Vector2.ONE, 0.14)
+	if tint != Color.WHITE:
+		c.modulate = tint
+		var m := create_tween()
+		m.tween_property(c, "modulate", Color.WHITE, 0.45)
 
 
 func _delete() -> void:
@@ -913,18 +970,27 @@ func _submit() -> void:
 	if not r["ok"]:
 		var opts: Array = QUIPS[r["reason"]]
 		result_label.text = "%s: %s" % [w, opts[rng.randi_range(0, opts.size() - 1)]]
-		tip("first_invalid", L.FIRST_INVALID)
 		wobble = 0.4
+		_buzz(60)
+		_pop(result_label, 1.0, Color(1, 0.55, 0.45))
 		sfx.play("bad")
 		_refresh_word()
 		return
 	words_total += 1
 	words_this_wave += 1
+	recent.push_front(w.to_upper())
+	recent = recent.slice(0, 4)
+	recent_label.text = "Recent:  " + "   ".join(recent)
 	if phase == "build":
 		build_words += 1
 	var pangram := puzzle.is_pangram(w)
 	var kind := PuzzleScript.kind_for(w, pangram)
 	var msg := _build(kind, w)
+	_buzz(35)
+	recent_label.modulate = Color(1, 0.85, 0.2)
+	_pop(recent_label, 1.15, Color(1.3, 1.1, 0.5))
+	if kind != "flower":
+		_fly_to_hive(kind, field.selected_hive())
 	# Combos: quick words in a row give honey back.
 	var now := Time.get_ticks_msec()
 	combo = combo + 1 if now - last_word_ms <= int(D.COMBO_WINDOW * 1000.0 / maxf(Engine.time_scale, 1.0)) else 1
@@ -946,12 +1012,13 @@ func _submit() -> void:
 	_goal_progress("long", 1 if best_len_today >= _goal_need("long") else 0)
 	_goal_progress("combo", best_combo_today)
 	if kind in ["worker", "soldier", "nurse"]:
+		_unlock("age_jobs")
 		_goal_progress("bees", 1, false)
 	if PuzzleScript.gives_drone(w):
 		drones += 1
 		msg += "  +1 drone (repeated letter)"
 		_try_mate()
-	result_label.text = msg
+	result_label.text = msg.strip_edges()
 	_tut_event("word")
 	if build_words >= 3 and wave_index == 0 and phase == "build":
 		tip("release", [L.RELEASE_PROMPT])
@@ -1002,23 +1069,23 @@ func _build(kind: String, w: String) -> String:
 			var use: String = h.boxes[at[0]]["frames"][at[1]]["use"]
 			field.float_text(h.position + Vector2(0, -70), "+1 %s frame" % use, HONEY)
 			if use == "brood":
-				return label + "brood frame drawn (room for %d workers, %d soldiers)" % [h.worker_cap(), h.soldier_cap()]
-			return label + "honey frame drawn (storage %d)" % int(h.cap())
+				return ""
+			return ""
 		"worker":
 			if field.bees_of(h, "worker") >= h.worker_cap():
 				h.add_honey(paid)
-				return label + "no room for more workers (%d), honey refunded. Draw brood frames." % h.worker_cap()
+				return label + "no room for more foragers (%d), honey refunded. Draw brood frames." % h.worker_cap()
 			field.spawn_bee(h, "worker")
 			field.float_text(h.position + Vector2(0, -70), "+1 worker", HONEY)
-			return label + "worker bee hatched"
+			return ""
 		"soldier":
 			if h.soldier_target >= h.soldier_cap():
 				h.add_honey(paid)
-				return label + "no room for more soldiers (%d), honey refunded. Draw brood frames." % h.soldier_cap()
+				return label + "no room for more guards (%d), honey refunded. Draw brood frames." % h.soldier_cap()
 			h.soldier_target += 1
 			field.spawn_bee(h, "soldier")
-			field.float_text(h.position + Vector2(0, -70), "+1 soldier", Color(1, 0.6, 0.2))
-			return label + "soldier bee ready to sting"
+			field.float_text(h.position + Vector2(0, -70), "+1 guard", Color(1, 0.6, 0.2))
+			return ""
 		"nurse":
 			if h.nurses >= h.nurse_cap():
 				h.add_honey(paid)
@@ -1026,7 +1093,7 @@ func _build(kind: String, w: String) -> String:
 			h.nurses += 1
 			_unlock("nurse")
 			field.float_text(h.position + Vector2(0, -70), "+1 nurse", Color(1, 0.85, 0.9))
-			return label + "nurse bee joins the brood nest (%d)" % h.nurses
+			return ""
 		"flower":
 			pending_flowers += 1
 			toast("Tap the meadow to plant your flower.", 2.5)
@@ -1035,8 +1102,8 @@ func _build(kind: String, w: String) -> String:
 			var t: Dictionary = field.add_tower(h)
 			field.float_text(h.position + Vector2(0, -70), "Wax Cannon!", Color(1, 0.9, 0.5), 26)
 			if t["new"]:
-				return label + "Wax Cannon built"
-			return label + "Wax Cannon upgraded to level %d" % t["level"]
+				return ""
+			return ""
 		"queen":
 			queens += 1
 			_unlock("queen")
@@ -1138,6 +1205,9 @@ func _debug_boxes() -> void:
 	if not OS.has_feature("web"):
 		return
 	var q = JavaScriptBridge.eval("window.location.search", true)
+	if typeof(q) == TYPE_STRING and "skiptut" in q:
+		tips_seen["tutorial"] = true
+		tips_seen["intro"] = true
 	if typeof(q) == TYPE_STRING and "boxes" in q:
 		var h: Node2D = field.hives[0]
 		h.add_box("deep")
@@ -1151,12 +1221,17 @@ func _debug_boxes() -> void:
 
 # --- Hive boxes and frames ----------------------------------------------------------
 
+## Safe to open hives and shop: early morning, or daytime with no critters around.
+func _calm() -> bool:
+	return phase == "build" or (phase == "wave" and field.living_enemies() == 0)
+
+
 func _open_hive() -> void:
 	var h: Node2D = field.selected_hive()
 	if h == null:
 		return
-	if phase != "build":
-		toast("Never open a hive mid-attack. Wait for the build phase.", 2.0)
+	if not _calm():
+		toast("Never open a hive mid-attack. Wait till it's quiet.", 2.0)
 		return
 	hive_view.open(h, "Hive %d" % (h.slot_index + 1), {
 		"workers": field.bees_of(h, "worker"), "soldiers": field.bees_of(h, "soldier"),
@@ -1235,7 +1310,7 @@ func _on_map_picked(id: String) -> void:
 
 
 func _open_shop() -> void:
-	if phase != "build":
+	if not _calm():
 		return
 	shop_view.flash("")
 	shop_view.visible = true
@@ -1412,7 +1487,7 @@ func _unhandled_input(ev: InputEvent) -> void:
 		if fp.distance_to(sp) < 60.0:
 			var h: Node2D = field.hives[i]
 			if h != null and h.alive:
-				if h == field.selected_hive() and phase == "build":
+				if h == field.selected_hive() and _calm():
 					_open_hive()
 					return
 				field.select_hive(h)
@@ -1447,6 +1522,12 @@ func _on_field_event(kind: String, data: Dictionary) -> void:
 			if data["boss"]:
 				toast("The bear lumbers off, stung and sticky.", 2.5)
 		"enemy_spawned":
+			if hive_view.visible or shop_view.visible:
+				if hive_view.visible:
+					_close_hive()
+				if shop_view.visible:
+					_close_shop()
+				toast("Trouble comin'! Closed up the hive.", 2.0)
 			if L.FIRST_ENEMY.has(data["kind"]):
 				tip("enemy_" + data["kind"], [L.FIRST_ENEMY[data["kind"]]], data["boss"])
 			if data["boss"]:
@@ -1496,13 +1577,41 @@ func _open_guide() -> void:
 
 func _refresh_word() -> void:
 	word_label.text = current if current != "" else " "
-	var hint := ""
-	if current.length() >= 3:
-		var preview := PuzzleScript.kind_for(current, false)
-		hint = "  (%s)" % KIND_LABEL[preview]
-	if current != "":
-		word_label.text = current + hint
 	_color_word()
+	_refresh()
+
+
+## What the word being typed would make (a 7+ word using every letter
+## would be a queen, if it's a real word).
+func _preview_kind() -> String:
+	if current.length() < 3 or not current.contains(puzzle.center):
+		return ""
+	var all := true
+	for ch in puzzle.letters():
+		if not current.contains(ch):
+			all = false
+	return PuzzleScript.kind_for(current, all and current.length() >= 7)
+
+
+## A picture of what the word made flies from the word up to the hive.
+func _fly_to_hive(kind: String, h: Node2D) -> void:
+	if h == null:
+		return
+	var f: Control = FlyIconScript.new()
+	f.kind = kind
+	ui.add_child(f)
+	var start := word_label.position + word_label.size / 2 - Vector2(32, 32)
+	var end: Vector2 = field.position + h.position - Vector2(32, 70)
+	f.position = start
+	f.scale = Vector2(1.3, 1.3)
+	var t := create_tween().set_parallel(true)
+	t.tween_property(f, "position", end, 0.55).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN_OUT)
+	t.tween_property(f, "scale", Vector2(0.7, 0.7), 0.55)
+	t.chain().tween_callback(func():
+		f.queue_free()
+		var p := create_tween()
+		p.tween_property(h, "scale", Vector2(1.12, 1.12), 0.08)
+		p.tween_property(h, "scale", Vector2.ONE, 0.18))
 
 
 func _color_word() -> void:
@@ -1536,8 +1645,28 @@ func _refresh() -> void:
 		wave_label.text += "\nDusk"
 	var h: Node2D = field.selected_hive()
 	if h:
-		var t := "Hive %d   Honey %d/%d   Frames %d/%d" % [h.slot_index + 1, int(h.honey), int(h.cap()), h.drawn_frames(), h.total_frames()]
-		t += "\nWorkers %d/%d   Soldiers %d/%d   Nurses %d" % [field.bees_of(h, "worker"), h.worker_cap(), h.soldier_target, h.soldier_cap(), h.nurses]
+		# While a word is being typed, show what Enter would change here.
+		var pk := _preview_kind()
+		var GOLD := "[color=#ffd23f][b]"
+		var END := "[/b][/color]"
+		var fo := "%d/%d" % [field.bees_of(h, "worker"), h.worker_cap()]
+		var gu := "%d/%d" % [h.soldier_target, h.soldier_cap()]
+		var nu := "%d" % h.nurses
+		if pk == "worker" and field.bees_of(h, "worker") < h.worker_cap():
+			fo = GOLD + "%d>%d" % [field.bees_of(h, "worker"), field.bees_of(h, "worker") + 1] + END + "/%d" % h.worker_cap()
+		elif pk == "soldier" and h.soldier_target < h.soldier_cap():
+			gu = GOLD + "%d>%d" % [h.soldier_target, h.soldier_target + 1] + END + "/%d" % h.soldier_cap()
+		elif pk == "nurse" and h.nurses < h.nurse_cap():
+			nu = GOLD + "%d>%d" % [h.nurses, h.nurses + 1] + END
+		var t := "[center]Hive %d   Honey %d/%d" % [h.slot_index + 1, int(h.honey), int(h.cap())]
+		t += "\nForagers %s   Guards %s   Nurses %s" % [fo, gu, nu]
+		var what := {"comb": "+1 frame of wax comb", "flower": "+1 flower to plant", "tower": "+1 Wax Cannon", "queen": "a new queen?"}
+		if what.has(pk):
+			t += "\n" + GOLD + what[pk] + END
+		if pk != "":
+			var c: float = D.WORD_COST.get(pk, 0.0)
+			if c > 0.0:
+				t += ("\n" if not what.has(pk) else "   ") + "[color=#ffc890]costs %s honey[/color]" % _num(c)
 		var extra: Array = []
 		if field.towers_of(h).size() > 0:
 			extra.append("Cannons %d" % field.towers_of(h).size())
@@ -1547,16 +1676,18 @@ func _refresh() -> void:
 			extra.append("Queens %d" % queens)
 		if not extra.is_empty():
 			t += "\n" + "   ".join(extra)
-		hive_label.text = t
+		hive_label.text = t + "[/center]"
 		hive_card.reset_size()
 		var cp: Vector2 = field.position + h.position
 		var sz := hive_card.get_combined_minimum_size()
 		var y: float = cp.y + 44.0 if h.position.y < 400.0 else cp.y - 150.0 - sz.y
 		hive_card.position = Vector2(clampf(cp.x - sz.x / 2.0, 8.0, W - 8.0 - sz.x), clampf(y, FIELD_Y + 70.0, FIELD_Y + FieldScript.SIZE.y - sz.y - 6.0))
 	hive_card.visible = h != null and not (hive_view.visible or shop_view.visible or words_view.visible)
+	goal_label.visible = not (hive_view.visible or shop_view.visible or words_view.visible or overlay.visible)
+	go_button.visible = phase == "build"
 	go_button.disabled = phase != "build"
-	open_button.visible = phase == "build" and h != null
-	shop_button.visible = phase == "build" and not hive_view.visible and not shop_view.visible
+	open_button.visible = _calm() and h != null
+	shop_button.visible = _calm() and not hive_view.visible and not shop_view.visible
 	# The map is picked before the first wave; after that it's locked for the run.
 	map_button.visible = phase == "build" and wave_index == 0 and not hive_view.visible and not shop_view.visible and not words_view.visible
 	var early := int(dawn_left / D.EARLY_CASH_EVERY)
@@ -1571,7 +1702,7 @@ func _process(delta: float) -> void:
 	if wobble > 0.0:
 		wobble = maxf(wobble - delta, 0.0)
 		result_label.position.x = 16 + sin(wobble * 60.0) * 10.0 * (wobble / 0.4)
-	if phase == "build" and not overlay.visible and not brian.visible and tut_step == "":
+	if phase == "build" and not overlay.visible and tut_step == "":
 		dawn_left -= delta
 		if dawn_left <= 0.0:
 			dawn_left = 0.0
@@ -1593,7 +1724,9 @@ func _process(delta: float) -> void:
 	# Cheap enough to do every frame at this scale, and keeps counts live.
 	if Engine.get_process_frames() % 6 == 0:
 		_refresh()
+	_sunlight(delta)
 	_fit(result_label, 20, 13)
+	_fit(recent_label, 19, 13)
 	_fit(toast_label, 24, 16)
 	# Out of spare honey in the morning: nudge toward starting the day.
 	if phase == "build" and go_button:

@@ -39,6 +39,9 @@ var swarm_ready := false        # a mated queen is waiting for the player to pic
 var spawn_queue: Array = []     # [{time, kind, edge, pos}]
 var wave_clock := 0.0
 var day_length := 60.0          # the day (wave) ends after this, once attackers are gone
+## While true (Brian's walkthrough) the day stands still: bees forage and
+## make honey, but no attackers come and the sun doesn't move.
+var hold_spawns := false
 var planted := 0                # flowers planted by the player this run
 ## Plants the player can put down, in order. A map sets this to its own
 ## real honey plants (Maps.get_map(id)["flowers"]).
@@ -113,6 +116,7 @@ func reset_run() -> void:
 	towers.clear()
 	spawn_queue.clear()
 	wave_active = false
+	hold_spawns = false
 	swarm_ready = false
 	upgrades = {}
 	mite_shield = false
@@ -432,8 +436,9 @@ func _process(delta: float) -> void:
 	queue_redraw()
 	if not wave_active:
 		return
-	wave_clock += delta
-	while spawn_queue.size() > 0 and spawn_queue[0]["time"] <= wave_clock:
+	if not hold_spawns:
+		wave_clock += delta
+	while not hold_spawns and spawn_queue.size() > 0 and spawn_queue[0]["time"] <= wave_clock:
 		var s: Dictionary = spawn_queue.pop_front()
 		_spawn(s["kind"], s["edge"], s.get("pos", Vector2.INF))
 	for f in flowers:
@@ -447,7 +452,7 @@ func _process(delta: float) -> void:
 			_varroa_tick()
 	enemies = enemies.filter(func(e): return is_instance_valid(e) and not e.dead)
 	bees = bees.filter(func(b): return is_instance_valid(b) and not b.dead)
-	if spawn_queue.is_empty() and enemies.is_empty() and wave_clock >= day_length:
+	if not hold_spawns and spawn_queue.is_empty() and enemies.is_empty() and wave_clock >= day_length:
 		wave_active = false
 		event.emit("wave_cleared", {})
 
@@ -463,7 +468,7 @@ func _rehatch(delta: float) -> void:
 			h.rehatch_timer = 0.0
 			h.take_honey(D.REHATCH_COST)
 			spawn_bee(h, "soldier")
-			float_text(h.position + Vector2(0, -60), "Soldier hatched", Color(1, 0.8, 0.4), 16)
+			float_text(h.position + Vector2(0, -60), "Guard hatched", Color(1, 0.8, 0.4), 16)
 
 
 ## Mites arrive on the first tick (infest some workers), then spread worker to worker.

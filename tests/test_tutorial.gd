@@ -23,6 +23,7 @@ func _init() -> void:
 	root.add_child(main)
 	await process_frame
 	main.tips_seen.clear()
+	main.new_run()
 	main._greet()
 	expect(main.tut_step == "spell", "starts on spell")
 	expect(main.pointer.visible, "points at the letters")
@@ -34,13 +35,14 @@ func _init() -> void:
 	expect(main.tut_step == "hive", "word -> hive step")
 	main._open_hive()
 	expect(main.tut_step == "inhive", "open -> inhive")
-	main._close_hive()
-	expect(main.tut_step == "start", "close -> start")
-	var left: float = main.dawn_left
+	expect(main.phase == "wave", "the day is already running")
+	expect(main.field.hold_spawns, "no attackers during the walkthrough")
+	var clock: float = main.field.wave_clock
 	await create_timer(0.3).timeout
-	expect(main.dawn_left == left, "dawn clock waits during the walkthrough")
-	main._start_wave()
-	expect(main.tut_step == "", "day ends the walkthrough")
+	expect(main.field.wave_clock == clock, "the sun waits during the walkthrough")
+	main._close_hive()
+	expect(main.tut_step == "", "closing the hive ends the walkthrough")
+	expect(not main.field.hold_spawns, "attackers come once it's done")
 	expect(main.tips_seen.has("tutorial"), "walkthrough remembered")
 	print("%d failures" % fails)
 	quit(1 if fails > 0 else 0)
