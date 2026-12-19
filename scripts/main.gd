@@ -1,0 +1,769 @@
+extends Node
+## Hive Words prototype: game flow and UI.
+## Build phase (untimed): spell words, each word builds something.
+## Wave phase: predators attack, the colony defends itself, workers forage.
+
+const D := preload("res://scripts/game_data.gd")
+const PuzzleScript := preload("res://scripts/puzzle.gd")
+const FieldScript := preload("res://scripts/field.gd")
+const PanelScript := preload("res://scripts/letter_panel.gd")
+const SfxScript := preload("res://scripts/sfx.gd")
+
+const W := 720.0
+const TOP_H := 80.0
+const FIELD_Y := 80.0
+const HONEY := Color(1, 0.76, 0.15)
+const INK := Color(0.24, 0.13, 0.03)
+const PANEL_BG := Color(0.99, 0.95, 0.85)
+
+const QUIPS := {
+	"short": ["Too short. Bees need at least 3 letters.", "Three letters minimum, little buzzer."],
+	"center": ["Every word needs the center letter.", "Missing the golden middle letter!"],
+	"letters": ["Only the letters on the comb, please.", "That letter isn't in this hive."],
+	"unknown": ["Not a word, but a lovely sound.", "The bees have never heard of it.", "Bzzt. Not in our dictionary.", "Creative! Sadly, not a word."],
+	"used": ["Already used this wave. It comes back next wave.", "You spelled that one already this wave."],
+}
+const KIND_LABEL := {
+	"comb": "Honeycomb", "worker": "Worker bee", "soldier": "Soldier bee",
+	"tower": "Wax Cannon", "queen": "Queen",
+}
+
+var rng := RandomNumberGenerator.new()
+var puzzle: Puzzle
+var field: Node2D
+var panel: Control
+var sfx: Node
+
+var phase := "build"          # build, wave, tally, over
+var wave_index := 0           # index of the next/current wave in D.WAVES
+var current := ""
+var credit := {}              # half-credit from words spelled during waves
+var queens := 0
+var drones := 0
+var words_total := 0
+var words_this_wave := 0
+var lost_bees := 0
+var honey_stolen := 0.0
+var nectar_this_wave := 0.0
+var kills := 0
+var unlocked := {}            # field guide ids
+var guide_queue: Array = []   # new entries to show at the wave tally
+var wobble := 0.0
+
+# UI
+var ui: Control
+var ui_theme: Theme
+var honey_label: Label
+var wave_label: Label
+var word_label: Label
+var result_label: Label
+var hive_label: Label
+var toast_label: Label
+var toast_time := 0.0
+var go_button: Button
+var mite_button: Button
+var boss_bar: ProgressBar
+var overlay: PanelContainer
+var overlay_title: Label
+var overlay_body: RichTextLabel
+var overlay_button: Button
+var overlay_action := ""
+var guide_button: Button
+
+
+func _ready() -> void:
+	rng.randomize()
+	_build_theme()
+	field = FieldScript.new()
+	field.position = Vector2(0, FIELD_Y)
+	add_child(field)
+	field.event.connect(_on_field_event)
+	sfx = SfxScript.new()
+	add_child(sfx)
+	_build_ui()
+	new_run()
+	_show_overlay(
+		"Hive Words",
+		"[b]Spell words to grow your colony.[/b] Every word must use the [color=#c77800]center letter[/color] and be 3+ letters long.\n\n"
+		+ "3 letters: [b]honeycomb[/b] (more honey storage)\n"
+		+ "4 letters: [b]worker[/b] (forages flowers, makes honey, repairs)\n"
+		+ "5-6 letters: [b]soldier[/b] (stings one predator, then dies)\n"
+		+ "7+ letters: [b]Wax Cannon[/b] tower\n"
+		+ "Pangram (all 7 letters): [b]queen[/b]. Pair her with a drone (any word with a repeated letter) to swarm to a new hive.\n\n"
+		+ "Honey is your health [i]and[/i] your money. Lose every hive and the run is over. Survive 10 waves and the black bear to win.\n\n"
+		+ "Tap a hive to choose where new bees go. Words spelled during a wave count half.",
+		"Let's bee-gin", "close")
+
+
+func _build_theme() -> void:
+	var t := Theme.new()
+	t.default_font_size = 22
+	var b := StyleBoxFlat.new()
+	b.bg_color = Color(1, 0.86, 0.45)
+	b.border_color = Color(0.72, 0.45, 0.08)
+	b.set_border_width_all(3)
+	b.set_corner_radius_all(14)
+	b.content_margin_left = 12
+	b.content_margin_right = 12
+	var bh := b.duplicate()
+	bh.bg_color = Color(1, 0.9, 0.58)
+	var bp := b.duplicate()
+	bp.bg_color = Color(0.95, 0.72, 0.25)
+	var bd := b.duplicate()
+	bd.bg_color = Color(0.85, 0.82, 0.75)
+	bd.border_color = Color(0.6, 0.58, 0.52)
+	t.set_stylebox("normal", "Button", b)
+	t.set_stylebox("hover", "Button", bh)
+	t.set_stylebox("pressed", "Button", bp)
+	t.set_stylebox("disabled", "Button", bd)
+	t.set_stylebox("focus", "Button", StyleBoxEmpty.new())
+	t.set_color("font_color", "Button", INK)
+	t.set_color("font_hover_color", "Button", INK)
+	t.set_color("font_pressed_color", "Button", INK)
+	t.set_color("font_disabled_color", "Button", Color(0.45, 0.42, 0.38))
+	t.set_color("font_color", "Label", INK)
+	t.set_color("default_color", "RichTextLabel", INK)
+	ui_theme = t
+
+
+func _label(text: String, pos: Vector2, sz: Vector2, fs: int, align := HORIZONTAL_ALIGNMENT_LEFT) -> Label:
+	var l := Label.new()
+	l.text = text
+	l.position = pos
+	l.size = sz
+	l.horizontal_alignment = align
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	l.add_theme_font_size_override("font_size", fs)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ui.add_child(l)
+	return l
+
+
+func _button(text: String, pos: Vector2, sz: Vector2, cb: Callable, fs := 22) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.position = pos
+	b.size = sz
+	b.focus_mode = Control.FOCUS_NONE
+	b.add_theme_font_size_override("font_size", fs)
+	b.pressed.connect(cb)
+	ui.add_child(b)
+	return b
+
+
+func _rect(pos: Vector2, sz: Vector2, c: Color) -> ColorRect:
+	var r := ColorRect.new()
+	r.position = pos
+	r.size = sz
+	r.color = c
+	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ui.add_child(r)
+	return r
+
+
+func _build_ui() -> void:
+	# Controls only inherit a theme from a Control parent, so all UI hangs
+	# off one full-screen root that ignores the mouse (field taps pass through).
+	var layer := CanvasLayer.new()
+	add_child(layer)
+	ui = Control.new()
+	ui.theme = ui_theme
+	ui.size = Vector2(W, 1280)
+	ui.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(ui)
+	# Top bar
+	_rect(Vector2(0, 0), Vector2(W, TOP_H), Color(0.3, 0.18, 0.05))
+	honey_label = _label("", Vector2(16, 0), Vector2(300, TOP_H), 28)
+	honey_label.add_theme_color_override("font_color", HONEY)
+	wave_label = _label("", Vector2(230, 0), Vector2(290, TOP_H), 22, HORIZONTAL_ALIGNMENT_CENTER)
+	wave_label.add_theme_color_override("font_color", Color(1, 0.95, 0.85))
+	guide_button = _button("Field guide", Vector2(540, 14), Vector2(166, 52), _open_guide, 20)
+	boss_bar = ProgressBar.new()
+	boss_bar.position = Vector2(140, FIELD_Y + 8)
+	boss_bar.size = Vector2(440, 22)
+	boss_bar.show_percentage = false
+	boss_bar.visible = false
+	var fill := StyleBoxFlat.new()
+	fill.bg_color = Color(0.85, 0.2, 0.15)
+	fill.set_corner_radius_all(6)
+	var bg := StyleBoxFlat.new()
+	bg.bg_color = Color(0, 0, 0, 0.5)
+	bg.set_corner_radius_all(6)
+	boss_bar.add_theme_stylebox_override("fill", fill)
+	boss_bar.add_theme_stylebox_override("background", bg)
+	ui.add_child(boss_bar)
+	# Bottom area
+	var by := FIELD_Y + FieldScript.SIZE.y
+	_rect(Vector2(0, by), Vector2(W, 1280 - by), PANEL_BG)
+	_rect(Vector2(0, by), Vector2(W, 4), Color(0.72, 0.45, 0.08))
+	hive_label = _label("", Vector2(16, by + 6), Vector2(W - 32, 40), 18, HORIZONTAL_ALIGNMENT_CENTER)
+	word_label = _label("", Vector2(16, by + 44), Vector2(W - 32, 56), 44, HORIZONTAL_ALIGNMENT_CENTER)
+	result_label = _label("", Vector2(16, by + 98), Vector2(W - 32, 34), 20, HORIZONTAL_ALIGNMENT_CENTER)
+	panel = PanelScript.new()
+	panel.position = Vector2(W / 2 - 170, by + 134)
+	panel.size = Vector2(340, 330)
+	panel.letter_pressed.connect(_on_letter)
+	ui.add_child(panel)
+	var py := by + 170
+	_button("Shuffle\n(1 honey)", Vector2(14, py), Vector2(170, 100), _shuffle, 20)
+	_button("Hint\n(5 honey)", Vector2(14, py + 116), Vector2(170, 100), _hint, 20)
+	_button("Delete", Vector2(W - 184, py), Vector2(170, 100), _delete, 24)
+	_button("Enter", Vector2(W - 184, py + 116), Vector2(170, 100), _submit, 26)
+	go_button = _button("Release the wave", Vector2(110, 1280 - 78), Vector2(500, 66), _start_wave, 28)
+	mite_button = _button("Mite check (6 honey)", Vector2(170, FIELD_Y + FieldScript.SIZE.y - 70), Vector2(380, 58), _mite_check, 22)
+	mite_button.visible = false
+	toast_label = _label("", Vector2(30, FIELD_Y + 40), Vector2(W - 60, 90), 24, HORIZONTAL_ALIGNMENT_CENTER)
+	toast_label.add_theme_color_override("font_color", Color.WHITE)
+	toast_label.add_theme_color_override("font_outline_color", Color(0.2, 0.1, 0))
+	toast_label.add_theme_constant_override("outline_size", 8)
+	_build_overlay()
+
+
+func _build_overlay() -> void:
+	overlay = PanelContainer.new()
+	overlay.position = Vector2(40, 150)
+	overlay.size = Vector2(W - 80, 0)
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(1, 0.97, 0.88)
+	sb.border_color = Color(0.72, 0.45, 0.08)
+	sb.set_border_width_all(5)
+	sb.set_corner_radius_all(22)
+	sb.set_content_margin_all(26)
+	sb.shadow_color = Color(0, 0, 0, 0.35)
+	sb.shadow_size = 14
+	overlay.add_theme_stylebox_override("panel", sb)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 16)
+	overlay.add_child(v)
+	overlay_title = Label.new()
+	overlay_title.add_theme_font_size_override("font_size", 36)
+	overlay_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(overlay_title)
+	overlay_body = RichTextLabel.new()
+	overlay_body.bbcode_enabled = true
+	overlay_body.fit_content = true
+	overlay_body.scroll_active = false
+	overlay_body.custom_minimum_size = Vector2(W - 132, 0)
+	overlay_body.add_theme_font_size_override("normal_font_size", 21)
+	overlay_body.add_theme_font_size_override("bold_font_size", 21)
+	overlay_body.add_theme_font_size_override("italics_font_size", 21)
+	v.add_child(overlay_body)
+	overlay_button = Button.new()
+	overlay_button.custom_minimum_size = Vector2(0, 66)
+	overlay_button.focus_mode = Control.FOCUS_NONE
+	overlay_button.add_theme_font_size_override("font_size", 26)
+	overlay_button.pressed.connect(_on_overlay_button)
+	v.add_child(overlay_button)
+	ui.add_child(overlay)
+	overlay.visible = false
+
+
+func _show_overlay(title: String, body: String, button: String, action: String) -> void:
+	overlay_title.text = title
+	overlay_body.text = body
+	overlay_button.text = button
+	overlay_action = action
+	overlay.size = Vector2(W - 80, 0)
+	overlay.visible = true
+	overlay.reset_size()
+	overlay.position.y = maxf(90.0, (1280.0 - overlay.get_combined_minimum_size().y) / 2.0 - 60.0)
+
+
+func _on_overlay_button() -> void:
+	overlay.visible = false
+	match overlay_action:
+		"next_wave":
+			_begin_build()
+		"restart":
+			new_run()
+		_:
+			pass
+
+
+# --- Run flow ---------------------------------------------------------------------
+
+func new_run() -> void:
+	puzzle = PuzzleScript.random_from_pool(rng)
+	panel.set_letters(puzzle.center, puzzle.outer)
+	field.reset_run()
+	for i in 2:
+		field.spawn_bee(field.hives[0], "worker")
+	field.hives[0].soldier_target = 2
+	for i in 2:
+		field.spawn_bee(field.hives[0], "soldier")
+	phase = "build"
+	wave_index = 0
+	current = ""
+	credit = {}
+	queens = 0
+	drones = 0
+	words_total = 0
+	kills = 0
+	unlocked = {}
+	guide_queue = []
+	_reset_wave_stats()
+	result_label.text = "This hive has %d words to find. They come back every wave." % puzzle.words.size()
+	_refresh()
+
+
+func _reset_wave_stats() -> void:
+	words_this_wave = 0
+	lost_bees = 0
+	honey_stolen = 0.0
+	nectar_this_wave = 0.0
+
+
+func _begin_build() -> void:
+	phase = "build"
+	wave_index += 1
+	puzzle.reset_wave()
+	_reset_wave_stats()
+	result_label.text = "New wave, fresh words: every word works again."
+	_refresh()
+
+
+func _start_wave() -> void:
+	if phase != "build":
+		return
+	phase = "wave"
+	sfx.play("wave")
+	var wave: Dictionary = D.WAVES[wave_index]
+	field.start_wave(wave, wave_index)
+	if wave.get("boss", false):
+		toast("Here comes the black bear!", 3.0)
+	elif wave.get("hazard", "") == "varroa":
+		toast("Wave %d. Watch your workers for mites." % (wave_index + 1), 2.5)
+	else:
+		toast("Wave %d!" % (wave_index + 1), 1.5)
+	_refresh()
+
+
+func _wave_cleared() -> void:
+	if phase != "wave":
+		return
+	phase = "tally"
+	mite_button.visible = false
+	var colony: Dictionary = field.wave_end_colony()
+	_unlock("honey")
+	var last := wave_index >= D.WAVES.size() - 1
+	var body := "[b]Words found:[/b] %d\n[b]Honey made:[/b] %d (nectar processed into honey)" % [words_this_wave, int(colony["made"])]
+	if colony["wasted"] > 0.5:
+		body += "\n[color=#b04000]%d honey wasted: comb was full. Spell 3-letter words for more storage.[/color]" % int(colony["wasted"])
+	if colony["repaired"] > 0.5:
+		body += "\n[b]Hive repairs:[/b] +%d by workers" % int(colony["repaired"])
+	if colony["hatched"] > 0:
+		body += "\n[b]Soldiers re-hatched:[/b] %d (%d honey)" % [colony["hatched"], colony["hatched"] * int(D.REHATCH_COST)]
+	if honey_stolen > 0.5:
+		body += "\n[b]Honey stolen:[/b] %d" % int(honey_stolen)
+	body += "\n[b]Bees lost:[/b] %d" % lost_bees
+	body += "\n\n" + _wave_fact()
+	_refresh()
+	if last:
+		sfx.play("win")
+		var score := _score()
+		body += "\n\n[b]Final score: %d[/b] (honey saved + 10 per word + 50 per wave)" % score
+		_show_overlay("You beat the black bear!", body, "Play again", "restart")
+		phase = "over"
+		return
+	var next_wave: Dictionary = D.WAVES[wave_index + 1]
+	body += "\n\n[b]Next wave:[/b] " + _wave_preview(next_wave)
+	_show_overlay("Wave %d cleared" % (wave_index + 1), body, "Back to the hive", "next_wave")
+
+
+func _wave_fact() -> String:
+	var lines: Array = []
+	for id in guide_queue:
+		lines.append("[b]New field guide entry: %s.[/b] %s" % [D.GUIDE[id]["title"], D.GUIDE[id]["wave_line"]])
+	guide_queue.clear()
+	if lines.is_empty():
+		var ids := unlocked.keys()
+		var id: String = ids[rng.randi_range(0, ids.size() - 1)]
+		lines.append("[i]Bee fact:[/i] " + D.GUIDE[id]["wave_line"])
+	return "\n".join(lines)
+
+
+func _wave_preview(wave: Dictionary) -> String:
+	var parts: Array = []
+	for g in wave["groups"]:
+		var k: String = g[0]
+		var n: int = g[1]
+		var nm: String = "ant column" if k == "ant" else String(D.ENEMIES[k]["name"]).to_lower()
+		if n != 1 and k != "bear":
+			nm += "s"
+		var from: String = "" if g[2] == "any" else " from the %s" % g[2]
+		parts.append("%d %s%s" % [n, nm, from])
+	var s := ", ".join(parts)
+	if wave.get("hazard", "") == "varroa":
+		s += ", plus [color=#b04000]varroa mites[/color] (a real danger: keep honey for a mite check)"
+	return s
+
+
+func _score() -> int:
+	return int(field.total_honey()) + words_total * 10 + (wave_index + 1) * 50
+
+
+func _game_over() -> void:
+	if phase == "over":
+		return
+	phase = "over"
+	sfx.play("lose")
+	mite_button.visible = false
+	var body := "Every hive has fallen. The meadow critters are very full.\n\n"
+	body += "You reached wave %d and found %d words.\n[b]Score: %d[/b]\n\n" % [wave_index + 1, words_total, words_total * 10 + wave_index * 50]
+	body += "Tip: soldiers (5-6 letter words) stop thieves, and comb (3-letter words) stores the honey you need for re-hatching."
+	_show_overlay("The hive has fallen", body, "Try again", "restart")
+
+
+# --- Spelling ------------------------------------------------------------------
+
+func _on_letter(l: String) -> void:
+	if phase == "over" or overlay.visible:
+		return
+	if current.length() >= 19:
+		return
+	current += l
+	sfx.play("tap")
+	_refresh_word()
+
+
+func _delete() -> void:
+	if current.length() > 0:
+		current = current.substr(0, current.length() - 1)
+		_refresh_word()
+
+
+func _shuffle() -> void:
+	if not _spend(D.SHUFFLE_COST):
+		return
+	puzzle.shuffle_outer(rng)
+	panel.set_letters(puzzle.center, puzzle.outer)
+
+
+func _hint() -> void:
+	var left := puzzle.remaining_words()
+	if left.is_empty():
+		result_label.text = "You found every word this wave!"
+		return
+	if not _spend(D.HINT_COST):
+		return
+	var w: String = left[rng.randi_range(0, left.size() - 1)]
+	result_label.text = "Waggle dance: a %d-letter word starting with %s" % [w.length(), w[0]]
+
+
+func _spend(cost: float) -> bool:
+	var avail := 0.0
+	for h in field.alive_hives():
+		avail += h.spendable()
+	if avail < cost:
+		result_label.text = "Not enough spare honey (the last 10% of each hive is protected)."
+		sfx.play("bad")
+		return false
+	var left := cost
+	var hs: Array = field.alive_hives()
+	hs.sort_custom(func(a, b): return a.spendable() > b.spendable())
+	for h in hs:
+		var t: float = minf(h.spendable(), left)
+		h.take_honey(t)
+		left -= t
+		if left <= 0.0:
+			break
+	_refresh()
+	return true
+
+
+func _submit() -> void:
+	if phase == "over" or phase == "tally" or current.is_empty():
+		return
+	var w := current
+	current = ""
+	var r := puzzle.submit(w)
+	if not r["ok"]:
+		var opts: Array = QUIPS[r["reason"]]
+		result_label.text = "%s: %s" % [w, opts[rng.randi_range(0, opts.size() - 1)]]
+		wobble = 0.4
+		sfx.play("bad")
+		_refresh_word()
+		return
+	words_total += 1
+	words_this_wave += 1
+	var pangram := puzzle.is_pangram(w)
+	var kind := PuzzleScript.kind_for(w, pangram)
+	var msg := ""
+	var half := phase == "wave"
+	if half:
+		credit[kind] = credit.get(kind, 0.0) + D.WAVE_PHASE_FRACTION
+		if credit[kind] >= 0.999:
+			credit[kind] -= 1.0
+			msg = _build(kind, w)
+		else:
+			msg = "%s: half a %s. One more during the wave finishes it." % [w, KIND_LABEL[kind].to_lower()]
+			sfx.play("tap")
+	else:
+		msg = _build(kind, w)
+	if PuzzleScript.gives_drone(w):
+		drones += 1
+		msg += "  +1 drone (repeated letter)"
+		_try_mate()
+	result_label.text = msg
+	_refresh_word()
+	_refresh()
+
+
+## Creates what the word earned at the selected hive. Returns a status line.
+func _build(kind: String, w: String) -> String:
+	var h: Node2D = field.selected_hive()
+	if h == null:
+		return w
+	var label := "%s (%d): " % [w, w.length()]
+	sfx.play(kind)
+	match kind:
+		"comb":
+			if h.comb >= D.MAX_COMB:
+				h.add_honey(2.0)
+				return label + "comb is full, +2 honey instead"
+			h.comb += 1
+			field.float_text(h.position + Vector2(0, -70), "+1 comb", HONEY)
+			return label + "+1 honeycomb (storage %d)" % int(h.cap())
+		"worker":
+			if field.bees_of(h, "worker") >= h.worker_cap():
+				h.add_honey(2.0)
+				return label + "worker cap reached (%d), +2 honey. Build comb to raise it." % h.worker_cap()
+			field.spawn_bee(h, "worker")
+			field.float_text(h.position + Vector2(0, -70), "+1 worker", HONEY)
+			return label + "worker bee hatched"
+		"soldier":
+			if h.soldier_target >= h.soldier_cap():
+				h.add_honey(2.0)
+				return label + "soldier cap reached (%d), +2 honey. Build comb to raise it." % h.soldier_cap()
+			h.soldier_target += 1
+			field.spawn_bee(h, "soldier")
+			field.float_text(h.position + Vector2(0, -70), "+1 soldier", Color(1, 0.6, 0.2))
+			return label + "soldier bee ready to sting"
+		"tower":
+			var t: Dictionary = field.add_tower(h)
+			field.float_text(h.position + Vector2(0, -70), "Wax Cannon!", Color(1, 0.9, 0.5), 26)
+			if t["new"]:
+				return label + "Wax Cannon built"
+			return label + "Wax Cannon upgraded to level %d" % t["level"]
+		"queen":
+			queens += 1
+			_unlock("queen")
+			field.float_text(h.position + Vector2(0, -80), "PANGRAM! A queen!", Color(1, 0.95, 0.4), 30)
+			toast("Pangram! A new queen is born.", 2.5)
+			return label + "pangram! " + _try_mate()
+	return label
+
+
+## A waiting queen plus a drone lets the player swarm to an empty slot.
+func _try_mate() -> String:
+	if queens <= 0 or field.swarm_ready:
+		return ""
+	if field.empty_slots().is_empty() or field.alive_hives().size() >= D.MAX_HIVES:
+		queens -= 1
+		var h: Node2D = field.selected_hive()
+		if h:
+			field.add_tower(h)
+		return "No room for a new hive, so she builds a Wax Cannon."
+	if drones <= 0:
+		return "The queen needs a drone: spell a word with a repeated letter."
+	queens -= 1
+	drones -= 1
+	field.swarm_ready = true
+	toast("The queen has mated! Tap a glowing slot to swarm.", 3.0)
+	return "Queen mated. Tap a glowing slot to swarm."
+
+
+func _place_swarm(slot: int) -> void:
+	var parent: Node2D = field.selected_hive()
+	var start := 10.0
+	if parent:
+		start = parent.take_honey(minf(10.0, parent.honey * 0.4))
+	var h: Node2D = field.found_hive(slot, maxf(start, 6.0))
+	h.soldier_target = 1
+	field.spawn_bee(h, "soldier")
+	# Real swarms: part of the workers leave with the queen.
+	if parent:
+		var moving := 0
+		var want := int(ceil(field.bees_of(parent, "worker") / 2.0))
+		for b in field.bees:
+			if moving >= want:
+				break
+			if is_instance_valid(b) and b.hive == parent and b.role == "worker":
+				b.hive = h
+				moving += 1
+	if field.bees_of(h, "worker") == 0:
+		field.spawn_bee(h, "worker")
+	field.swarm_ready = false
+	field.select_hive(h)
+	sfx.play("queen")
+	toast("A new colony! Swarming is how real colonies multiply.", 3.0)
+	_try_mate()
+	_refresh()
+
+
+func _mite_check() -> void:
+	if not _spend(D.MITE_CHECK_COST):
+		return
+	var n: int = field.clear_mites()
+	toast("Mite check! Bees groomed off mites from %d workers." % n, 2.5)
+	mite_button.visible = false
+
+
+# --- Input ---------------------------------------------------------------------
+
+func _unhandled_input(ev: InputEvent) -> void:
+	if ev is InputEventKey and ev.pressed and not ev.echo:
+		if overlay.visible:
+			if ev.keycode == KEY_ENTER or ev.keycode == KEY_KP_ENTER or ev.keycode == KEY_SPACE:
+				_on_overlay_button()
+			return
+		var k: int = ev.keycode
+		if k == KEY_BACKSPACE:
+			_delete()
+		elif k == KEY_ENTER or k == KEY_KP_ENTER:
+			_submit()
+		elif k == KEY_SPACE:
+			_shuffle()
+		elif k >= KEY_A and k <= KEY_Z:
+			var ch := char(k)
+			if ch == puzzle.center or puzzle.outer.has(ch):
+				_on_letter(ch)
+		return
+	var pos := Vector2.INF
+	if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
+		pos = ev.position
+	elif ev is InputEventScreenTouch and ev.pressed:
+		pos = ev.position
+	if pos == Vector2.INF or overlay.visible:
+		return
+	var fp: Vector2 = pos - field.position
+	if fp.y < 0 or fp.y > FieldScript.SIZE.y:
+		return
+	for i in FieldScript.SLOTS.size():
+		var sp: Vector2 = FieldScript.SLOTS[i]
+		if fp.distance_to(sp) < 60.0:
+			var h: Node2D = field.hives[i]
+			if h != null and h.alive:
+				field.select_hive(h)
+				_refresh()
+			elif field.swarm_ready:
+				_place_swarm(i)
+			return
+
+
+# --- Events and refresh -------------------------------------------------------------
+
+func _on_field_event(kind: String, data: Dictionary) -> void:
+	match kind:
+		"wave_cleared":
+			_wave_cleared()
+		"hive_destroyed":
+			toast("A hive has fallen!", 2.0)
+			if data["left"] == 0:
+				_game_over()
+		"bee_died":
+			lost_bees += 1
+			if data["stung"]:
+				_unlock("sting")
+		"enemy_killed":
+			kills += 1
+			sfx.play("hit")
+			_unlock(data["kind"])
+			if data["boss"]:
+				toast("The bear lumbers off, stung and sticky.", 2.5)
+		"enemy_spawned":
+			if data["boss"]:
+				_unlock("bear")
+		"enemy_escaped":
+			honey_stolen += data["loot"]
+		"varroa_arrived":
+			_unlock("varroa")
+			toast("Varroa mites! Infested workers weaken. Use a mite check.", 3.5)
+		"nectar":
+			nectar_this_wave += data["amount"]
+
+
+func _unlock(id: String) -> void:
+	if not D.GUIDE.has(id) or unlocked.has(id):
+		return
+	unlocked[id] = true
+	guide_queue.append(id)
+
+
+func toast(t: String, secs: float) -> void:
+	toast_label.text = t
+	toast_time = secs
+
+
+func _open_guide() -> void:
+	if phase == "wave":
+		get_tree().paused = false
+	var body := ""
+	var count := 0
+	for id in D.GUIDE.keys():
+		if unlocked.has(id):
+			count += 1
+			body += "[b]%s[/b]\n%s\n\n" % [D.GUIDE[id]["title"], D.GUIDE[id]["text"]]
+		else:
+			body += "[color=#9a8a70][b]???[/b] Not discovered yet.[/color]\n\n"
+	_show_overlay("Field guide (%d/%d)" % [count, D.GUIDE.size()], body.strip_edges(), "Close", "close")
+
+
+func _refresh_word() -> void:
+	word_label.text = current if current != "" else " "
+	var hint := ""
+	if current.length() >= 3:
+		var preview := PuzzleScript.kind_for(current, false)
+		hint = "  (%s)" % KIND_LABEL[preview]
+	if current != "":
+		word_label.text = current + hint
+	_color_word()
+
+
+func _color_word() -> void:
+	word_label.remove_theme_color_override("font_color")
+	if current != "" and not current.contains(puzzle.center):
+		word_label.add_theme_color_override("font_color", Color(0.55, 0.45, 0.35))
+
+
+func _refresh() -> void:
+	honey_label.text = "Honey %d" % int(field.total_honey())
+	wave_label.text = "Wave %d / %d" % [mini(wave_index + 1, D.WAVES.size()), D.WAVES.size()]
+	if phase == "build":
+		wave_label.text += "\nBuild phase"
+	elif phase == "wave":
+		wave_label.text += "\nDefend!"
+	var h: Node2D = field.selected_hive()
+	if h:
+		hive_label.text = "Selected hive: comb %d (honey %d/%d)  workers %d/%d  soldiers %d/%d  towers %d" % [
+			h.comb, int(h.honey), int(h.cap()), field.bees_of(h, "worker"), h.worker_cap(),
+			h.soldier_target, h.soldier_cap(), field.towers_of(h).size()]
+		if queens > 0 or drones > 0:
+			hive_label.text += "  queens %d drones %d" % [queens, drones]
+	go_button.disabled = phase != "build"
+	go_button.text = "Release wave %d" % (wave_index + 1) if phase == "build" else "Wave in progress"
+	if phase == "build" and D.WAVES[wave_index].get("boss", false):
+		go_button.text = "Face the black bear"
+
+
+func _process(delta: float) -> void:
+	if toast_time > 0.0:
+		toast_time -= delta
+		if toast_time <= 0.0:
+			toast_label.text = ""
+	if wobble > 0.0:
+		wobble = maxf(wobble - delta, 0.0)
+		result_label.position.x = 16 + sin(wobble * 60.0) * 10.0 * (wobble / 0.4)
+	if phase == "wave":
+		mite_button.visible = field.mite_count() > 0
+		var b: Node2D = field.boss()
+		boss_bar.visible = b != null
+		if b:
+			boss_bar.max_value = b.max_hp
+			boss_bar.value = b.hp
+	else:
+		boss_bar.visible = false
+	# Cheap enough to do every frame at this scale, and keeps counts live.
+	if Engine.get_process_frames() % 6 == 0:
+		_refresh()

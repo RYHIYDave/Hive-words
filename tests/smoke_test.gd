@@ -1,0 +1,53 @@
+extends SceneTree
+## Plays a full run headless at high speed: spells words, releases every wave,
+## and checks the game reaches a win or loss without script errors.
+## Run: godot --headless --path . -s tests/smoke_test.gd
+
+var main: Node
+var frames := 0
+var waves_seen := 0
+var last_phase := ""
+
+
+func _init() -> void:
+	main = load("res://scenes/main.tscn").instantiate()
+	root.add_child(main)
+	Engine.time_scale = 8.0
+	process_frame.connect(_tick)
+
+
+func _spell(n: int) -> void:
+	var words: Array = main.puzzle.remaining_words()
+	words.shuffle()
+	for i in mini(n, words.size()):
+		for ch in String(words[i]):
+			main._on_letter(ch)
+		main._submit()
+
+
+func _tick() -> void:
+	frames += 1
+	if main.overlay.visible and main.phase != "over":
+		main._on_overlay_button()
+	if main.phase == "build":
+		var st := []
+		for h in main.field.alive_hives():
+			st.append("[h%d honey %d/%d struct %d w%d s%d]" % [h.slot_index, h.honey, h.cap(), h.structure, main.field.bees_of(h, "worker"), main.field.bees_of(h, "soldier")])
+		print("before wave %d: %s" % [main.wave_index + 1, " ".join(st)])
+		_spell(int(OS.get_environment("SMOKE_WORDS")) if OS.get_environment("SMOKE_WORDS") != "" else 12)
+		# Also try a swarm if a queen is ready.
+		if main.field.swarm_ready:
+			var slots: Array = main.field.empty_slots()
+			if slots.size() > 0:
+				main._place_swarm(slots[0])
+		main._start_wave()
+		waves_seen += 1
+	if main.phase != last_phase:
+		print("frame %d: phase %s, wave %d, honey %d, hives %d" % [frames, main.phase, main.wave_index + 1, int(main.field.total_honey()), main.field.alive_hives().size()])
+		last_phase = main.phase
+	if main.phase == "over":
+		print("RESULT: %s after %d waves, %d words" % [main.overlay_title.text, waves_seen, main.words_total])
+		quit(0)
+	elif frames > 60 * 60 * 6:
+		printerr("FAIL: run did not finish")
+		quit(1)

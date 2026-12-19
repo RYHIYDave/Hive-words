@@ -1,0 +1,141 @@
+class_name GameData
+extends RefCounted
+## Tunable numbers, enemy stats, the 10-wave Backyard Meadow run, and the
+## field guide text. Kept in one place so balance passes touch one file.
+
+# --- Colony -----------------------------------------------------------------
+const START_HONEY := 30.0
+const START_COMB := 4
+const HONEY_PER_COMB := 10.0      # storage cap = comb * this
+const MAX_COMB := 14
+const HIVE_STRUCTURE := 100.0
+const MAX_HIVES := 4              # prototype: one hive per slot on the map
+const BASE_WORKER_CAP := 3        # + comb / 2
+const BASE_SOLDIER_CAP := 3       # + comb / 2
+const TOWERS_PER_HIVE := 2
+
+const SHUFFLE_COST := 1.0
+const HINT_COST := 5.0
+const MITE_CHECK_COST := 6.0
+const SAFETY_FLOOR := 0.10        # spends never take a hive's last 10% of cap
+
+const WORKER_SPEED := 120.0
+const WORKER_GATHER_TIME := 1.6
+const WORKER_HP := 10.0
+const NECTAR_PER_TRIP := 1.0
+const REPAIR_PER_WORKER := 8.0    # structure repaired per worker at wave end
+const WAVE_END_BONUS_HONEY := 4.0
+
+const SOLDIER_SPEED := 210.0
+const SOLDIER_STING := 32.0
+const SOLDIER_GUARD_RANGE := 170.0
+const REHATCH_INTERVAL := 6.0
+const REHATCH_COST := 2.0
+
+const TOWER_RANGE := 190.0
+const TOWER_DAMAGE := 8.0
+const TOWER_DAMAGE_PER_LEVEL := 4.0
+const TOWER_FIRE_INTERVAL := 1.0
+
+# Words spelled during a wave give half output: two words make one unit.
+const WAVE_PHASE_FRACTION := 0.5
+
+# --- Enemies ----------------------------------------------------------------
+# behavior: raider (hunts bees), thief (grabs honey and runs), eater (eats at hive)
+const ENEMIES := {
+	"yellowjacket": {
+		"name": "Yellowjacket", "hp": 20.0, "speed": 95.0, "flying": true,
+		"behavior": "raider", "bite": 4.0, "radius": 11.0,
+	},
+	"ant": {
+		"name": "Ant", "hp": 7.0, "speed": 38.0, "flying": false,
+		"behavior": "thief", "steal": 1.5, "radius": 6.0,
+	},
+	"raccoon": {
+		"name": "Raccoon", "hp": 85.0, "speed": 48.0, "flying": false,
+		"behavior": "thief", "steal": 8.0, "radius": 20.0,
+	},
+	"opossum": {
+		"name": "Opossum", "hp": 170.0, "speed": 27.0, "flying": false,
+		"behavior": "eater", "eat": 3.0, "smash": 0.0, "radius": 19.0,
+	},
+	"bear": {
+		"name": "Black bear", "hp": 1800.0, "speed": 19.0, "flying": false,
+		"behavior": "eater", "eat": 4.0, "smash": 4.0, "radius": 38.0, "boss": true,
+	},
+}
+const ANT_COLUMN_SIZE := 6
+
+# --- Waves ------------------------------------------------------------------
+# Each group: enemy kind, count, edge ("left", "right", "top", "any").
+# "ant" groups spawn as columns of ANT_COLUMN_SIZE ants each.
+const WAVES := [
+	{"groups": [["yellowjacket", 2, "top"], ["ant", 1, "left"]]},
+	{"groups": [["yellowjacket", 4, "any"], ["ant", 1, "right"]]},
+	{"groups": [["raccoon", 1, "left"], ["yellowjacket", 4, "top"]]},
+	{"groups": [["ant", 2, "any"], ["yellowjacket", 5, "any"]], "hazard": "varroa"},
+	{"groups": [["opossum", 1, "right"], ["raccoon", 1, "left"], ["yellowjacket", 4, "top"]]},
+	{"groups": [["raccoon", 2, "any"], ["ant", 2, "any"], ["yellowjacket", 6, "any"]]},
+	{"groups": [["opossum", 2, "any"], ["yellowjacket", 6, "top"]], "hazard": "varroa"},
+	{"groups": [["raccoon", 2, "left"], ["opossum", 2, "right"], ["ant", 2, "any"], ["yellowjacket", 7, "any"]]},
+	{"groups": [["raccoon", 3, "any"], ["opossum", 2, "any"], ["ant", 3, "any"], ["yellowjacket", 9, "any"]]},
+	{"groups": [["bear", 1, "top"], ["yellowjacket", 6, "any"], ["ant", 2, "any"]], "boss": true},
+]
+# Enemy health grows each wave: hp * (1 + HP_GROWTH * wave_index).
+const HP_GROWTH := 0.1
+const SPAWN_WINDOW := 35.0  # seconds over which a wave's enemies trickle in
+
+const VARROA_INITIAL_FRACTION := 0.5  # share of workers infested when mites arrive
+const VARROA_DRAIN := 0.25            # worker hp lost per second while infested
+const VARROA_SPREAD_INTERVAL := 5.0
+
+# --- Field guide -------------------------------------------------------------
+# Facts written for all ages. Sources to check before release: university
+# extension services (e.g. Penn State, UF/IFAS) and beekeeping associations.
+const GUIDE := {
+	"honey": {
+		"title": "How bees make honey",
+		"text": "Worker bees sip nectar from flowers and carry it home in a honey stomach. In the hive they pass it bee to bee, adding enzymes, then fan their wings to dry it out. When it is thick enough they seal it under wax caps.",
+		"wave_line": "Your workers just did what real bees do: forage, pass, fan, and cap.",
+	},
+	"sting": {
+		"title": "Why a stinging bee dies",
+		"text": "A honey bee's stinger has tiny barbs. In thick skin like ours it gets stuck, and when the bee pulls away part of its body tears off, so it dies. Only female bees have stingers.",
+		"wave_line": "Real honey bee stingers have barbs, so a sting into skin costs the bee its life.",
+	},
+	"queen": {
+		"title": "Queens, drones, and swarms",
+		"text": "A new queen flies out to mate with drones, the male bees, which do no other work. Colonies multiply by swarming: the old queen leaves with thousands of workers to find a new home.",
+		"wave_line": "Swarming is how a colony becomes two colonies.",
+	},
+	"yellowjacket": {
+		"title": "Yellowjacket",
+		"text": "Yellowjackets are wasps, not bees. They hunt insects, including honey bees, and late in summer they raid weak hives for honey and larvae.",
+		"wave_line": "Yellowjackets hunt bees to feed their own young.",
+	},
+	"ant": {
+		"title": "Ants",
+		"text": "Many ants love sugar and will march into a hive to carry off honey. Strong colonies guard the entrance and push them out.",
+		"wave_line": "A strong colony guards its entrance against ant raids.",
+	},
+	"raccoon": {
+		"title": "Raccoon",
+		"text": "Raccoons are clever climbers with nimble hands. They pry at hives for honey, brood (bee larvae), and the bees themselves.",
+		"wave_line": "Raccoons are after larvae as much as honey.",
+	},
+	"opossum": {
+		"title": "Opossum",
+		"text": "The opossum is North America's only marsupial (it carries babies in a pouch) and eats almost anything, from insects to fruit. In real life the skunk is the bigger night-time pest, scratching at hive entrances to eat the guard bees that come out.",
+		"wave_line": "Opossums eat almost anything. Real beekeepers worry more about skunks at night.",
+	},
+	"varroa": {
+		"title": "Varroa mite (real danger)",
+		"text": "Varroa mites are tiny parasites that ride on bees and feed on them, spreading viruses. They are one of the biggest threats to honey bees worldwide. Beekeepers check their hives for mites, and some bees groom them off each other.",
+		"wave_line": "Varroa is one of the biggest threats to honey bees. Checking hives for mites saves colonies.",
+	},
+	"bear": {
+		"title": "Black bear",
+		"text": "Black bears really do raid beehives, but they are after the protein-rich larvae as much as the honey. Beekeepers in bear country protect hives with electric fences.",
+		"wave_line": "Bears want the larvae as much as the honey.",
+	},
+}
