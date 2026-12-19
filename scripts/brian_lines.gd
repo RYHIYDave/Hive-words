@@ -20,14 +20,21 @@ const RETURNING := [
 # First time each word length pays off.
 const FIRST_KIND := {
 	"comb": ["Three letters draws [b]wax comb[/b] on an empty frame. Honey frames hold honey, brood frames raise more bees. Tap the hive twice to look inside. Boring? Sure. So's a full pantry, till winter.", "pleased"],
-	"worker": ["Five or six letters hatches a [b]worker[/b]. During a wave she'll fly out to the flowers for nectar and turn it into honey. Hardest workers in the meadow. Present company excluded.", "pleased"],
+	"worker": ["Five letters hatches a [b]worker[/b]. During a wave she'll fly out to the flowers for nectar and turn it into honey. Hardest workers in the meadow. Present company excluded.", "pleased"],
 	"soldier": ["Four letters gets you a [b]soldier[/b]. She stings once and that's it for her, same as real honey bees. Brave little things. Don't waste 'em.", "pleased"],
 	"nurse": ["Six letters? That's a [b]nurse bee[/b]. Young workers feed the babies in the brood frames. More nurses, more soldiers hatchin' back after a fight. And they don't eat my honey doin' it.", "pleased"],
-	"tower": ["Seven letters or more? Well, well. That's a [b]Wax Cannon[/b]. Spell more long words and it gets meaner. Like me.", "pleased"],
+	"flower": ["Seven letters plants a [b]flower[/b]. Real honey plants, mind you. Tap an open patch of meadow. Closer nectar, shorter trips, more honey.", "pleased"],
+	"tower": ["Eight letters or more? Well, well. That's a [b]Wax Cannon[/b]. Spell more long words and it gets meaner. Like me.", "pleased"],
 	"queen": ["A [b]pangram[/b]! All seven letters! That's a new [b]queen[/b]. Now we can [b]split[/b] the hive and start a whole new colony.", "alarmed"],
 }
 
-const RELEASE_PROMPT := ["Every bee you raise eats honey. Can't make more by starin' at 'em. When you're done, hit [b]Start the day[/b] and let the foragers fly. Words still work in daylight, half value.", "grumpy"]
+const RELEASE_PROMPT := ["Every bee you raise eats honey. Can't make more by starin' at 'em. When you're done, hit [b]Start the day[/b] and let the foragers fly. Start early and I'll throw in a few bucks. Keep spellin' all day, too.", "grumpy"]
+
+const COMBO := ["Quick words in a row make a [b]combo[/b]. Bees love a hustler. Every combo word gives honey back.", "pleased"]
+
+const PLANTED := ["Good spot. Bees fly up to three miles for nectar, but they'd rather not. Can't blame 'em.", "pleased"]
+
+const DAWN_TIMER := ["Sun's comin' up. You get till it clears the trees to fuss with hives and shop. Then the bees fly whether you're ready or not.", "grumpy"]
 
 const OUT_OF_HONEY := ["Pantry's bare. Bees don't fly in the dark and they don't fly for free. Hit [b]Start the day[/b] and they'll bring nectar home.", "grumpy"]
 

@@ -117,6 +117,9 @@ static func kind_for(word: String, pangram: bool) -> String:
 		return "worker"
 	if n == 6:
 		return "nurse"
+	# Seven plants a flower (a nectar source); eight or more builds a tower.
+	if n == 7:
+		return "flower"
 	return "tower"
 
 

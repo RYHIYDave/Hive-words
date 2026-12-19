@@ -46,6 +46,16 @@ func _manage_hives() -> void:
 		main._close_shop()
 
 
+func _plant() -> void:
+	var tries := 0
+	while main.pending_flowers > 0 and tries < 200:
+		tries += 1
+		var p := Vector2(randf_range(40, 680), randf_range(80, 620))
+		if main.field.can_plant(p):
+			main.pending_flowers -= 1
+			main.field.plant_flower(p)
+
+
 func _tick() -> void:
 	frames += 1
 	if main.overlay.visible and main.phase != "over":
@@ -62,8 +72,13 @@ func _tick() -> void:
 			var slots: Array = main.field.empty_slots()
 			if slots.size() > 0:
 				main._place_swarm(slots[0])
+		_plant()
 		main._start_wave()
 		waves_seen += 1
+	if main.phase == "wave" and frames % 90 == 0:
+		# Keep spelling through the day, like a player would.
+		_spell(int(OS.get_environment("SMOKE_DAY_WORDS")) if OS.get_environment("SMOKE_DAY_WORDS") != "" else 1)
+		_plant()
 	if main.phase != last_phase:
 		print("frame %d: phase %s, wave %d, honey %d, hives %d" % [frames, main.phase, main.wave_index + 1, int(main.field.total_honey()), main.field.alive_hives().size()])
 		last_phase = main.phase
