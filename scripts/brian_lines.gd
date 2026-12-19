@@ -23,7 +23,7 @@ const FIRST_KIND := {
 	"soldier": ["Four letters gets you a [b]soldier[/b]. She stings once and that's it for her, same as real honey bees. Brave little things. Don't waste 'em.", "pleased"],
 	"nurse": ["Six letters? That's a [b]nurse bee[/b]. Young workers feed the babies in the brood frames. More nurses, more soldiers hatchin' back after a fight. And they don't eat my honey doin' it.", "pleased"],
 	"tower": ["Seven letters or more? Well, well. That's a [b]Wax Cannon[/b]. Spell more long words and it gets meaner. Like me.", "pleased"],
-	"queen": ["A [b]pangram[/b]! All seven letters! That's a new [b]queen[/b]. She needs a [b]drone[/b] to mate, and you get drones from words with a repeated letter. Then she swarms off to start a new hive.", "alarmed"],
+	"queen": ["A [b]pangram[/b]! All seven letters! That's a new [b]queen[/b]. Now we can [b]split[/b] the hive and start a whole new colony.", "alarmed"],
 }
 
 const RELEASE_PROMPT := ["That'll do for now. When you're done dawdlin', hit [b]Release the wave[/b]. Spelling during a wave still works, but it only counts half.", "grumpy"]
@@ -62,7 +62,8 @@ const HIVE_OPEN := [
 const FIRST_SUPER := ["A [b]honey super[/b]. Shorter box, goes on top. There's a queen excluder under it, a grate she's too big to squeeze through, so it's honey only up there.", "pleased"]
 const FRAMES_FULL := ["Every frame's drawn. You want more comb, you need another box. Open the hive and add one.", "grumpy"]
 
-const SWARM_READY := ["Queen's mated. [b]Tap a glowing slot[/b] and she'll swarm there with half the workers. That's how real colonies make new ones.", "pleased"]
+const SWARM_READY := ["[b]Tap a glowing stand[/b]. We'll lift a couple frames of brood and a couple of honey out of the hive you've got selected, bees and all, and give 'em to the new queen. That's a [b]split[/b]. It's how beekeepers make two colonies outta one.", "pleased"]
+const SPLIT_DONE := ["There. New queen, her own brood, a little honey to get by. The old hive's lighter now, so build it back up. Takes a strong hive to make a split.", "pleased"]
 
 const WIN := ["Well I'll be. You ran off a bear with a dictionary. ...I suppose you can come back tomorrow.", "pleased"]
 const LOSE := ["Hmph. Bees don't quit, and neither do beekeepers. Dust yourself off and try again.", "grumpy"]

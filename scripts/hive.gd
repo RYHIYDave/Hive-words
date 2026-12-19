@@ -77,6 +77,42 @@ func drawn_frames(use: String = "") -> int:
 	return n
 
 
+## Lifts up to n drawn frames of this use out of the hive (for a split).
+## Takes from the top box down, outer frames first. Returns how many.
+func take_frames(use: String, n: int) -> int:
+	var taken := 0
+	for bi in range(boxes.size() - 1, -1, -1):
+		var frames: Array = boxes[bi]["frames"]
+		var order := _centre_out(frames.size())
+		order.reverse()
+		for fi in order:
+			if taken >= n:
+				return taken
+			var f: Dictionary = frames[fi]
+			if f["drawn"] and f["use"] == use:
+				f["drawn"] = false
+				taken += 1
+	honey = minf(honey, cap())
+	return taken
+
+
+## A split's new hive: one deep holding the frames that were moved in,
+## brood in the middle and honey either side.
+func setup_split(brood: int, honey_frames: int) -> void:
+	boxes = [_new_box("deep")]
+	var order := _centre_out(D.FRAMES_PER_BOX)
+	var k := 0
+	for i in brood:
+		boxes[0]["frames"][order[k]] = {"use": "brood", "drawn": true}
+		k += 1
+	for i in honey_frames:
+		boxes[0]["frames"][order[k]] = {"use": "honey", "drawn": true}
+		k += 1
+	# Set the empty frames up the way bees would fill them.
+	for j in range(k, order.size()):
+		boxes[0]["frames"][order[j]]["use"] = "brood" if j < 4 else "honey"
+
+
 func total_frames() -> int:
 	return boxes.size() * D.FRAMES_PER_BOX
 

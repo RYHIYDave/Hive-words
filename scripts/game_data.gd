@@ -26,6 +26,8 @@ const MAX_HIVES := 4              # prototype: one hive per slot on the map
 const BASE_WORKER_CAP := 3        # + drawn brood frames
 const BASE_SOLDIER_CAP := 3       # + drawn brood frames
 const TOWERS_PER_HIVE := 2
+const SPLIT_BROOD_FRAMES := 2     # frames a split takes from the parent hive
+const SPLIT_HONEY_FRAMES := 2
 
 const SHUFFLE_COST := 1.0
 const HINT_COST := 5.0

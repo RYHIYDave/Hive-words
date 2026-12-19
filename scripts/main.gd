@@ -34,7 +34,7 @@ const RULES := (
 	+ "5 letters: [b]worker[/b] (forages flowers, makes honey, repairs)\n"
 	+ "6 letters: [b]nurse bee[/b] (raises brood: fallen soldiers re-hatch faster, and free between waves)\n"
 	+ "7+ letters: [b]Wax Cannon[/b] tower\n"
-	+ "Pangram (all 7 letters): [b]queen[/b]. Pair her with a drone (any word with a repeated letter) to swarm to a new hive.\n\n"
+	+ "Pangram (all 7 letters): a new [b]queen[/b]. Tap an empty stand to split the hive: she moves in with frames of brood and honey from the selected hive.\n\n"
 	+ "Honey is your health [i]and[/i] your money. Lose every hive and the run is over. Survive 10 waves and the black bear to win.\n\n"
 	+ "Tap a hive to choose where new bees go. Tap it again (or [b]Open hive[/b]) to add boxes and set frames to brood or honey. Words spelled during a wave count half."
 )
@@ -659,7 +659,7 @@ func _build(kind: String, w: String) -> String:
 	return label
 
 
-## A waiting queen plus a drone lets the player swarm to an empty slot.
+## A new queen (pangram) lets the player split a hive into an empty slot.
 func _try_mate() -> String:
 	if queens <= 0 or field.swarm_ready:
 		return ""
@@ -669,26 +669,39 @@ func _try_mate() -> String:
 		if h:
 			field.add_tower(h)
 		return "No room for a new hive, so she builds a Wax Cannon."
-	if drones <= 0:
-		return "The queen needs a drone: spell a word with a repeated letter."
 	queens -= 1
-	drones -= 1
 	field.swarm_ready = true
 	tip("swarm", [L.SWARM_READY])
-	toast("The queen has mated! Tap a glowing slot to swarm.", 3.0)
-	return "Queen mated. Tap a glowing slot to swarm."
+	toast("New queen! Tap a glowing stand to split the hive.", 3.0)
+	return "New queen. Tap a glowing stand to split the selected hive."
 
 
+## Splitting a hive, the way beekeepers make new colonies: the new queen goes
+## into an empty box along with frames of brood and honey (and the bees on
+## them) lifted out of the selected hive.
 func _place_swarm(slot: int) -> void:
 	var parent: Node2D = field.selected_hive()
-	var start := 10.0
+	var brood := 0
+	var honey_frames := 0
+	var start := 6.0
 	if parent:
-		start = parent.take_honey(minf(10.0, parent.honey * 0.4))
-	var h: Node2D = field.found_hive(slot, maxf(start, 6.0))
+		var before_cap: float = parent.cap()
+		var before_honey: float = parent.honey
+		brood = parent.take_frames("brood", D.SPLIT_BROOD_FRAMES)
+		honey_frames = parent.take_frames("honey", D.SPLIT_HONEY_FRAMES)
+		# Honey on the moved frames goes with them.
+		var moved_cap: float = before_cap - parent.cap()
+		start = before_honey * moved_cap / maxf(before_cap, 1.0)
+		parent.honey = minf(before_honey - start, parent.cap())
+	# A split always needs some brood to raise bees from.
+	brood = maxi(brood, 1)
+	var h: Node2D = field.found_hive(slot, 0.0)
+	h.setup_split(brood, honey_frames)
+	h.honey = minf(maxf(start, 6.0), h.cap())
 	h.soldier_target = 1
 	field.spawn_bee(h, "soldier")
-	# Real swarms: part of the workers leave with the queen.
 	if parent:
+		# Bees on the moved frames come along: about half the workers and nurses.
 		var moving := 0
 		var want := int(ceil(field.bees_of(parent, "worker") / 2.0))
 		for b in field.bees:
@@ -697,12 +710,16 @@ func _place_swarm(slot: int) -> void:
 			if is_instance_valid(b) and b.hive == parent and b.role == "worker":
 				b.hive = h
 				moving += 1
+		var nurses_moving: int = parent.nurses / 2
+		parent.nurses -= nurses_moving
+		h.nurses = nurses_moving
 	if field.bees_of(h, "worker") == 0:
 		field.spawn_bee(h, "worker")
 	field.swarm_ready = false
 	field.select_hive(h)
 	sfx.play("queen")
-	toast("A new colony! Swarming is how real colonies multiply.", 3.0)
+	toast("Split! %d brood and %d honey frames moved to the new hive." % [brood, honey_frames], 3.0)
+	tip("split_done", [L.SPLIT_DONE])
 	_try_mate()
 	_refresh()
 
