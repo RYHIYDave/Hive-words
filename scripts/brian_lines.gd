@@ -66,6 +66,7 @@ const SHOP_OPEN := ["Supply shop. Sell some honey at the market, buy boxes and w
 const BEAR_FENCE := ["Electric fence. Best money a beekeeper in bear country ever spends. A bear hits that wire once and thinks real hard about it.", "pleased"]
 
 const SWARM_READY := ["[b]Tap a glowing stand[/b]. We'll lift a couple frames of brood and a couple of honey out of the hive you've got selected, bees and all, and give 'em to the new queen. That's a [b]split[/b]. It's how beekeepers make two colonies outta one.", "pleased"]
+const NO_DRONES := ["No drones? She flew out to mate and came home with nobody. She'll lay, but slow. Spell words with a [b]repeated letter[/b] to raise drones before the next split.", "worried"]
 const SPLIT_DONE := ["There. New queen, her own brood, a little honey to get by. The old hive's lighter now, so build it back up. Takes a strong hive to make a split.", "pleased"]
 
 const WIN := ["Well I'll be. You ran off a bear with a dictionary. ...I suppose you can come back tomorrow.", "pleased"]

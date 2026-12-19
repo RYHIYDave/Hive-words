@@ -134,28 +134,32 @@ func _soldier(delta: float) -> void:
 		_orbit(delta)
 
 
+const TEX_WORKER := preload("res://art/bees/worker.png")
+var facing := 1.0
+var _last_x := 0.0
+
+
 func _draw() -> void:
-	var body := Color(1, 0.8, 0.15) if role == "worker" else Color(0.98, 0.62, 0.1)
-	var s := 1.0 if role == "worker" else 1.25
+	if absf(position.x - _last_x) > 0.05:
+		facing = signf(position.x - _last_x)
+	_last_x = position.x
+	# Soldiers are the same honeybees: guard bees, a touch bigger and darker here
+	# so you can tell them apart.
+	var s := 0.24 if role == "worker" else 0.28
+	var tint := Color(1, 1, 1) if role == "worker" else Color(0.92, 0.82, 0.74)
+	if mites:
+		tint = tint.lerp(Color(0.75, 0.55, 0.5), 0.35)
 	# Ground shadow: bees fly, so it sits well below them.
 	draw_set_transform(Vector2(4, 16), 0, Vector2(1, 0.5))
-	draw_circle(Vector2.ZERO, 5.0 * s, Color(0, 0, 0, 0.15))
+	draw_circle(Vector2.ZERO, 6.0 * s / 0.24, Color(0, 0, 0, 0.15))
+	# Wing beat: a quick flutter squash on the painted sprite.
+	var flutter := 1.0 - 0.08 * absf(sin(flap))
+	var sz := TEX_WORKER.get_size() * s
+	draw_set_transform(Vector2.ZERO, 0, Vector2(facing, flutter))
+	draw_texture_rect(TEX_WORKER, Rect2(-sz / 2, sz), false, tint)
 	draw_set_transform(Vector2.ZERO, 0, Vector2.ONE)
-	# Wings
-	var w := 0.5 + 0.5 * absf(sin(flap))
-	draw_set_transform(Vector2(-2, -5) * s, 0, Vector2(0.6, w))
-	draw_circle(Vector2.ZERO, 5.0 * s, Color(1, 1, 1, 0.75))
-	draw_set_transform(Vector2(3, -5) * s, 0, Vector2(0.6, w))
-	draw_circle(Vector2.ZERO, 5.0 * s, Color(1, 1, 1, 0.75))
-	draw_set_transform(Vector2.ZERO, 0, Vector2(1.3, 1))
-	draw_circle(Vector2.ZERO, 5.5 * s, body)
-	draw_set_transform(Vector2.ZERO, 0, Vector2.ONE)
-	draw_line(Vector2(-1.5, -5) * s, Vector2(-1.5, 5) * s, Color(0.1, 0.08, 0.05), 2.0 * s)
-	draw_line(Vector2(2.5, -5) * s, Vector2(2.5, 5) * s, Color(0.1, 0.08, 0.05), 2.0 * s)
-	if role == "soldier":
-		draw_line(Vector2(-7, 0) * s, Vector2(-10, 0) * s, Color(0.1, 0.08, 0.05), 1.5)
 	if carrying > 0.0:
-		draw_circle(Vector2(0, 6), 2.5, Color(1, 0.6, 0.1))
+		draw_circle(Vector2(-2 * facing, 6), 2.5, Color(1, 0.6, 0.1))
 	if mites:
-		draw_circle(Vector2(1, -2), 1.8, Color(0.7, 0.1, 0.05))
-		draw_circle(Vector2(-3, 2), 1.6, Color(0.7, 0.1, 0.05))
+		draw_circle(Vector2(1, -2), 2.0, Color(0.55, 0.12, 0.05))
+		draw_circle(Vector2(-3, 2), 1.8, Color(0.55, 0.12, 0.05))

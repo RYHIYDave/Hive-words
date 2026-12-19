@@ -74,6 +74,9 @@ func _init() -> void:
 	n.setup_split(2, 2)
 	expect(n.drawn_frames("brood") == 2 and n.drawn_frames("honey") == 2, "new hive gets the frames")
 	expect(n.boxes[0]["frames"][3]["use"] == "brood" or n.boxes[0]["frames"][4]["use"] == "brood", "brood sits in the middle")
+	var fast: float = n.rehatch_interval()
+	n.laying = 0.4
+	expect(n.rehatch_interval() > fast * 2.0, "a poorly mated queen re-hatches slower")
 	h.free()
 	s.free()
 	p.free()

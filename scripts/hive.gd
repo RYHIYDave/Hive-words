@@ -16,6 +16,7 @@ var nectar := 0.0            # gathered during this wave, becomes honey at wave 
 var soldier_target := 0      # soldiers earned by words; lost ones re-hatch for honey
 var upgrades := {}           # shop items installed on this hive (ant_moat, ...)
 var trap_timer := 0.0
+var laying := 1.0           # how well her queen lays (1 = well mated); a slow layer re-hatches slower
 var nurses := 0              # nurse bees (6-letter words): speed up and pay for re-hatching
 var rehatch_timer := 0.0
 var selected := false
@@ -168,7 +169,7 @@ func nurse_cap() -> int:
 
 ## Seconds between soldier re-hatches during a wave; each nurse speeds it up.
 func rehatch_interval() -> float:
-	return D.REHATCH_INTERVAL / (1.0 + D.NURSE_SPEEDUP * nurses)
+	return D.REHATCH_INTERVAL / ((1.0 + D.NURSE_SPEEDUP * nurses) * laying)
 
 
 func soldier_cap() -> int:
@@ -225,6 +226,22 @@ func box_heights() -> Array:
 	return out
 
 
+## Painted parts: texture, anchor (ox, oy) in game px, box height h, full height.
+const HIVE_ART := {
+	"base": {"tex": preload("res://art/hive/base.png"), "ox": 37.62, "oy": 19.54, "h": 43.0},
+	"deep": {"tex": preload("res://art/hive/deep.png"), "ox": 37.88, "oy": 43.69, "h": 26.4},
+	"super": {"tex": preload("res://art/hive/super.png"), "ox": 33.0, "oy": 36.43, "h": 17.82},
+	"lid": {"tex": preload("res://art/hive/lid.png"), "ox": 35.51, "oy": 44.35, "h": 0.0},
+}
+
+
+func _draw_part(part: String, anchor: Vector2, tint: Color) -> void:
+	var a: Dictionary = HIVE_ART[part]
+	var tex: Texture2D = a["tex"]
+	var sz := tex.get_size() * 0.5
+	draw_texture_rect(tex, Rect2(anchor - Vector2(a["ox"], a["oy"]), sz), false, tint)
+
+
 func _draw() -> void:
 	var base := Vector2(0, 22)
 	if selected and alive:
@@ -232,48 +249,28 @@ func _draw() -> void:
 	# Soft shadow cast down-right by the sun in the upper left.
 	IsoScript.ground_ellipse(self, base + Vector2(14, 10), 56, Color(0, 0, 0, 0.12))
 	IsoScript.ground_ellipse(self, base + Vector2(8, 6), 44, Color(0, 0, 0, 0.14))
-	# Cinder-block stand.
-	IsoScript.cinder_block(self, base + Vector2(-18, -2), 30, 12)
-	IsoScript.cinder_block(self, base + Vector2(18, 2), 30, 12)
 	var top := base + Vector2(0, -12)
 	if not alive:
+		IsoScript.cinder_block(self, base + Vector2(-18, -2), 30, 12)
+		IsoScript.cinder_block(self, base + Vector2(18, 2), 30, 12)
 		IsoScript.wood_box(self, top + Vector2(-8, 4), 60, 6, Color(0.4, 0.29, 0.2), 3)
 		draw_line(top + Vector2(-30, -4), top + Vector2(20, -16), Color(0.35, 0.25, 0.18), 6)
 		draw_line(top + Vector2(-10, -8), top + Vector2(30, 2), Color(0.3, 0.2, 0.15), 5)
 		return
-	var wood := Color(0.88, 0.67, 0.4)
+	# Painted hive parts (art/hive, cut from one painting at 2x): the base
+	# (cinder blocks, bottom board, landing bees), then each box, then the lid.
+	# Each part's anchor is the front corner of the seam it sits on.
+	var tint := Color(1, 1, 1)
 	if hit_flash > 0.0:
-		wood = wood.lerp(Color(1, 0.4, 0.3), 0.6)
-	# Bottom board, with a landing board sticking out under the entrance.
-	var bb := top
-	top = IsoScript.wood_box(self, top, 72, 5, wood.darkened(0.25), 11)
-	var lb0: Vector2 = IsoScript.left_pt(bb, 72, 5, 0.2, 1.0)
-	var lb1: Vector2 = IsoScript.left_pt(bb, 72, 5, 0.8, 1.0)
-	var out := Vector2(-9, 9)
-	draw_colored_polygon(PackedVector2Array([lb0, lb1, lb1 + out, lb0 + out]), wood.darkened(0.1))
-	draw_colored_polygon(PackedVector2Array([lb0 + out, lb1 + out, lb1 + out + Vector2(0, 3), lb0 + out + Vector2(0, 3)]), wood.darkened(0.4))
-	var heights := box_heights()
-	for i in heights.size():
-		var c := wood if boxes[i]["type"] == "deep" else wood.lightened(0.1)
-		if i % 2 == 1:
-			c = c.darkened(0.06)
-		var b0 := top
-		top = IsoScript.wood_box(self, top, 66, heights[i], c, slot_index * 31 + i * 7)
-		IsoScript.handhold(self, false, b0, 66, heights[i], c)
-		IsoScript.handhold(self, true, b0, 66, heights[i], c)
-		if i == 0:
-			# Entrance reducer slot at the bottom of the first box.
-			IsoScript.face_quad(self, false, b0, 66, heights[i], 0.3, 0.0, 0.7, 0.18, Color(0.1, 0.06, 0.03))
-	# A few guard bees on the landing board.
-	for k in 3:
-		var bp := lb0.lerp(lb1, 0.25 + k * 0.25) + out * 0.5 + Vector2(sin(bob * 3.0 + k) * 2.0, 0)
-		draw_circle(bp, 2.2, Color(0.95, 0.75, 0.15))
-		draw_line(bp + Vector2(-1.5, 0), bp + Vector2(1.5, 0), Color(0.15, 0.1, 0.05), 1.0)
-	# Telescoping metal lid with a brick on top, the way beekeepers weigh it down.
-	var lid_top := IsoScript.box(self, top + Vector2(0, 2), 76, 10, Color(0.8, 0.82, 0.84), Color(0.45, 0.47, 0.5, 0.8))
-	draw_line(lid_top + Vector2(-30, -1), lid_top + Vector2(-4, -14), Color(1, 1, 1, 0.55), 2.0)
-	var brick := IsoScript.box(self, lid_top + Vector2(6, 2), 28, 7, Color(0.66, 0.3, 0.2))
-	draw_line(brick + Vector2(-10, 0), brick + Vector2(6, -6), Color(0.5, 0.2, 0.12, 0.6), 1.0)
+		tint = Color(1, 0.55, 0.5)
+	var p := base + Vector2(0, 14) - Vector2(0, HIVE_ART["base"]["h"] - HIVE_ART["base"]["oy"])
+	_draw_part("base", p, tint)
+	for i in boxes.size():
+		var t: String = boxes[i]["type"]
+		var c := tint if i % 2 == 0 else tint.darkened(0.05)
+		_draw_part(t, p, c)
+		p.y -= HIVE_ART[t]["h"]
+	_draw_part("lid", p, tint)
 	# Honey bar (gold) and structure bar (green) under the hive.
 	var bw := 76.0
 	draw_rect(Rect2(-bw / 2, 46, bw, 7), Color(0, 0, 0, 0.45))

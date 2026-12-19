@@ -26,6 +26,11 @@ const BASE_SOLDIER_CAP := 3       # + drawn brood frames
 const TOWERS_PER_HIVE := 2
 const SPLIT_BROOD_FRAMES := 2     # frames a split takes from the parent hive
 const SPLIT_HONEY_FRAMES := 2
+# A new queen flies out to mate with drones before she lays. Each drone she
+# meets (up to DRONES_FOR_MATING) makes her lay faster; with none she lays at
+# POOR_MATING_LAYING of the normal rate.
+const DRONES_FOR_MATING := 3
+const POOR_MATING_LAYING := 0.4
 
 const SHUFFLE_COST := 1.0
 const HINT_COST := 5.0
@@ -152,7 +157,7 @@ const GUIDE := {
 	},
 	"queen": {
 		"title": "Queens, drones, and swarms",
-		"text": "A new queen flies out to mate with drones, the male bees, which do no other work. Colonies multiply by swarming: the old queen leaves with thousands of workers to find a new home.",
+		"text": "A new queen flies out to mate with drones, the male bees, which do no other work. She mates with a dozen or more on one flight and stores their sperm for life, so a poorly mated queen lays poorly forever. Colonies multiply by swarming: the old queen leaves with thousands of workers to find a new home.",
 		"wave_line": "Swarming is how a colony becomes two colonies.",
 	},
 	"langstroth": {

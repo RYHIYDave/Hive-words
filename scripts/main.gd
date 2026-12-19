@@ -37,7 +37,7 @@ const RULES := (
 	+ "5 letters: [b]worker[/b] (forages flowers, makes honey, repairs)\n"
 	+ "6 letters: [b]nurse bee[/b] (raises brood: fallen soldiers re-hatch faster, and free between waves)\n"
 	+ "7+ letters: [b]Wax Cannon[/b] tower\n"
-	+ "Pangram (all 7 letters): a new [b]queen[/b]. Tap an empty stand to split the hive: she moves in with frames of brood and honey from the selected hive.\n\n"
+	+ "Pangram (all 7 letters): a new [b]queen[/b]. Tap an empty stand to split the hive: she moves in with frames of brood and honey from the selected hive. Words with a repeated letter raise [b]drones[/b]: she mates with up to 3 of them, and the more she meets, the faster she lays.\n\n"
 	+ "Honey is your health [i]and[/i] your money. Lose every hive and the run is over. Survive 10 waves and the black bear to win.\n\n"
 	+ "Tap a hive to choose where new bees go. Tap it again (or [b]Open hive[/b]) to set frames to brood or honey. Between waves, the [b]Shop[/b] sells honey and buys boxes, medicine and gear. Words spelled during a wave count half."
 )
@@ -60,6 +60,7 @@ var current := ""
 var credit := {}              # half-credit from words spelled during waves
 var queens := 0
 var drones := 0
+var mailed_queens := 0   # shop queens arrive already mated
 var words_total := 0
 var words_this_wave := 0
 var lost_bees := 0
@@ -396,6 +397,7 @@ func new_run() -> void:
 	credit = {}
 	queens = 0
 	drones = 0
+	mailed_queens = 0
 	words_total = 0
 	kills = 0
 	cash = 0
@@ -738,13 +740,34 @@ func _place_swarm(slot: int) -> void:
 		h.nurses = nurses_moving
 	if field.bees_of(h, "worker") == 0:
 		field.spawn_bee(h, "worker")
+	var mate_msg := _mating_flight(h)
 	field.swarm_ready = false
 	field.select_hive(h)
 	sfx.play("queen")
-	toast("Split! %d brood and %d honey frames moved to the new hive." % [brood, honey_frames], 3.0)
+	toast("Split! %d brood and %d honey frames moved over. %s" % [brood, honey_frames, mate_msg], 4.0)
 	tip("split_done", [L.SPLIT_DONE])
 	_try_mate()
 	_refresh()
+
+
+## The new queen's mating flight. Drones from repeated-letter words go with
+## her; the more she meets, the faster she lays. A mail-order queen comes
+## already mated.
+func _mating_flight(h: Node2D) -> String:
+	if mailed_queens > 0:
+		mailed_queens -= 1
+		h.laying = 1.0
+		return "Your mail-order queen is already mated."
+	var used: int = mini(drones, D.DRONES_FOR_MATING)
+	drones -= used
+	var q := float(used) / D.DRONES_FOR_MATING
+	h.laying = lerpf(D.POOR_MATING_LAYING, 1.0, q)
+	if used == 0:
+		tip("no_drones", [L.NO_DRONES])
+		return "No drones to mate with: she lays slowly."
+	if used < D.DRONES_FOR_MATING:
+		return "She mated with %d drone%s: laying at %d%%." % [used, "" if used == 1 else "s", int(round(h.laying * 100))]
+	return "She mated with %d drones: laying at full speed." % used
 
 
 # --- Hive boxes and frames ----------------------------------------------------------
@@ -931,6 +954,7 @@ func _on_buy(id: String) -> void:
 			msg = "Treated: mites cleared from %d workers, and none next wave." % n
 		"new_queen":
 			queens += 1
+			mailed_queens += 1
 			msg = _try_mate()
 			_unlock("queen")
 		"bear_fence":
