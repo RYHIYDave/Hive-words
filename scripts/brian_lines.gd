@@ -36,6 +36,11 @@ const FIRST_KIND := {
 const RELEASE_PROMPT := ["Every bee you raise eats honey. Can't make more by starin' at 'em. When you're done, hit [b]Start the day[/b] and let the foragers fly. Start early and I'll throw in a few bucks. Keep spellin' all day, too.", "pointing"]
 
 # First-morning walkthrough. Brian nudges, but never gives away a word.
+const TUT_WHY := [
+	["Words are how you keep bees here. Every word you spell raises a bee.", "teaching"],
+	["More bees, more foragers. More foragers, more honey. Honey feeds 'em through the night.", "thinking"],
+	["Keep 'em fed and strong, the hive grows. Grow it enough, you split it into a second hive.", "proud"],
+]
 const TUT_SPELL := "Tap the glowin' letters. This one's on me."
 
 const TUT_SOLDIER := "Good! Now a longer one."

@@ -742,6 +742,7 @@ func _tutorial(step: String, before: Array = []) -> void:
 		"spell":
 			# A ring on the gold letter and a banner (David likes the banners;
 			# the ghost-finger demo was cut).
+			lines.append_array(L.TUT_WHY)
 			lines.append([L.TUT_SPELL, "teaching"])
 			pointer.point_at(Rect2())
 			panel.guide(_example(3))   # a free word, lit up letter by letter (David)
