@@ -82,7 +82,6 @@ const DAY_MIN := 150.0           # the day lasts at least this long
 const FIRST_SPAWN := 60.0       # a quiet first minute each day to find words
 const DAY_SPAWN_FRACTION := 0.75 # attackers arrive over this part of the day
 const WARN_TIME := 8.0           # seconds of warning before an attacker shows up
-const PUZZLE_COST := 8           # cash for fresh letters at dusk
 const FREE_PUZZLE_AT := 0.7      # letters picked this clean are replaced free
 const COMBO_WINDOW := 6.0        # seconds between words to keep a combo going
 const COMBO_MAX := 5

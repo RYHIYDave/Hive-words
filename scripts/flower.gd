@@ -5,6 +5,7 @@ extends Node2D
 ## The node's origin is the flower head the bees visit; the plant's base sits
 ## a little below it.
 
+const IsoScript := preload("res://scripts/iso.gd")
 const MAX_NECTAR := 3.0
 const REGEN := 0.22
 const KINDS := ["dandelion", "goldenrod", "clover", "star_thistle"]
@@ -45,9 +46,8 @@ func _dull(c: Color) -> Color:
 
 
 func _draw() -> void:
-	draw_set_transform(Vector2(5, 20), 0, Vector2(1, 0.45))
-	draw_circle(Vector2.ZERO, 13.0, Color(0, 0, 0, 0.16))
-	draw_set_transform(Vector2.ZERO, 0, Vector2.ONE)
+	# Shadow follows the sun, like the hive's.
+	IsoScript.cast_shadow(self, Vector2(0, 20), 18, 40, 0.26)
 	match kind:
 		"dandelion": _draw_dandelion()
 		"goldenrod": _draw_goldenrod()
