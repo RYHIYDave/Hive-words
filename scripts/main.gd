@@ -16,6 +16,7 @@ const WordsViewScript := preload("res://scripts/words_view.gd")
 const L := preload("res://scripts/brian_lines.gd")
 const PointerScript := preload("res://scripts/pointer.gd")
 const FlyIconScript := preload("res://scripts/fly_icon.gd")
+const SpotlightScript := preload("res://scripts/spotlight.gd")
 const HiveGaugeScript := preload("res://scripts/hive_gauge.gd")
 const SAVE_PATH := "user://hive_words.cfg"
 
@@ -1303,6 +1304,13 @@ func _build(kind: String, w: String) -> String:
 	var label := "%s (%d): " % [w, w.length()]
 	sfx.play(kind)
 	tip("kind_" + kind, [L.FIRST_KIND[kind]])
+	var first: bool = not tips_seen.has("learn_" + kind)   # also during the walkthrough
+	if first:
+		tips_seen["learn_" + kind] = true
+		_save_tips()
+	if first and LEARN.has(kind):
+		# First time: a banner saying what this length makes (David 14:44).
+		alert(LEARN[kind], "info", 4.5)
 	match kind:
 		"comb":
 			var at: Array = h.draw_next_frame()
@@ -1310,12 +1318,16 @@ func _build(kind: String, w: String) -> String:
 				h.add_honey(paid)
 				tip("frames_full", [L.FRAMES_FULL])
 				return label + "every frame is drawn, honey refunded. Buy a box in the shop."
+			if first:
+				_spotlight(h, "More comb inside")
 			_card_pop("comb", at)
 			return ""
 		"worker":
 			if field.bees_of(h, "worker") >= h.worker_cap():
 				return _overflow(h, paid)
-			field.spawn_bee(h, "worker")
+			var fb: Node2D = field.spawn_bee(h, "worker")
+			if first:
+				_spotlight(fb, "Off to the flowers")
 			_card_pop("worker")
 			return ""
 		"young":
@@ -1327,13 +1339,17 @@ func _build(kind: String, w: String) -> String:
 			if h.soldier_target + h.young >= h.soldier_cap():
 				return _overflow(h, paid)
 			h.young += 1
+			if first:
+				_spotlight(h, "New bee inside")
 			_card_pop("young")
 			return ""
 		"soldier":
 			if h.soldier_target >= h.soldier_cap():
 				return _overflow(h, paid)
 			h.soldier_target += 1
-			field.spawn_bee(h, "soldier")
+			var gb: Node2D = field.spawn_bee(h, "soldier")
+			if first:
+				_spotlight(gb, "Guarding the door")
 			_card_pop("soldier")
 			return ""
 		"nurse":
@@ -1426,6 +1442,30 @@ func _age_queen_cells() -> void:
 func _card_pop(kind: String, at: Array = []) -> void:
 	hive_gauge.pop(kind, at)
 	card_time = maxf(card_time, 1.6)
+
+
+## What each word length makes, said once in a banner the first time.
+const LEARN := {
+	"young": "3 letters: a new bee. Nurse today, guard tomorrow",
+	"worker": "4 letters: a forager. She brings back nectar",
+	"soldier": "5 letters: a guard. She stings critters",
+	"comb": "6 letters: new comb. Room for honey and brood",
+	"flower": "7 letters: a flower. Tap the meadow to plant it",
+	"propolis": "8 letters: propolis. No thieves today",
+	"alarm": "9-10 letters: alarm call. Stings the next critter",
+	"heatball": "11+ letters: heat ball. Cooks the next critter",
+	"queen": "Every letter: royal jelly. A queen cell starts",
+}
+
+
+## A ring that follows what a word made, with a short tag.
+func _spotlight(target: Node2D, text: String) -> void:
+	if target == null:
+		return
+	var s: Node2D = SpotlightScript.new()
+	s.target = target
+	s.text = text
+	field.fx_layer.add_child(s)
 
 
 ## A bee word at a hive with no room for more bees isn't wasted: the bees

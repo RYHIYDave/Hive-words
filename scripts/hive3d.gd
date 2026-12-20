@@ -455,6 +455,17 @@ func spin_by(d: float) -> void:
 	_apply_spin(spin)
 
 
+## Shows the frame can turn: a slow half-turn each way, then back.
+func demo_spin() -> void:
+	if inspected < 0 or busy:
+		return
+	var n: Node3D = frames[inspected]["node"]
+	var t := n.create_tween()
+	t.tween_method(_apply_spin, 0.0, 1.1, 0.6).set_trans(Tween.TRANS_SINE)
+	t.tween_method(_apply_spin, 1.1, -1.1, 1.0).set_trans(Tween.TRANS_SINE)
+	t.tween_method(_apply_spin, -1.1, 0.0, 0.6).set_trans(Tween.TRANS_SINE)
+
+
 ## Let go: it settles on whichever side faces you most.
 func settle() -> void:
 	if inspected < 0 or busy:

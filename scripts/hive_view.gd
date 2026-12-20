@@ -248,6 +248,10 @@ func _show_hold_buttons(on: bool) -> void:
 
 func _on_picked(bi: int, fi: int) -> void:
 	held = Vector2i(bi, fi)
+	if not turned_once and quest == "":
+		# Show that it turns (David 14:44: rotating wasn't obvious).
+		demo_t = 2.8
+		get_tree().create_timer(0.5).timeout.connect(model.demo_spin)
 	pulled_once = true
 	_quest_picked(bi, fi)
 	_show_hold_buttons(true)
@@ -298,6 +302,7 @@ func frame_changed() -> void:
 var scrub := Vector2i(-1, -1)   # tab under the finger while sliding
 var pressing := false
 var turned_once := false
+var demo_t := 0.0             # seconds left on the "drag to turn" arrows
 var moving := false             # dragging the held frame's tab to a new slot
 var moved_once := false
 var turning := false            # dragging the held frame around
@@ -307,6 +312,7 @@ var clock := 0.0
 
 
 func _process(delta: float) -> void:
+	demo_t = maxf(demo_t - delta, 0.0)
 	if visible:
 		clock += delta
 		queue_redraw()
@@ -638,7 +644,34 @@ func _finish_quest() -> void:
 	quest_done.emit()
 
 
+## Curved arrows and a finger-free "Drag" tag over the held frame while it
+## shows off that it turns.
+func _draw_turn_hint() -> void:
+	if demo_t <= 0.0 or held.x < 0:
+		return
+	var o := overlay
+	var a := clampf(demo_t * 2.0, 0.0, 1.0)
+	var c := VIEW.position + VIEW.size * Vector2(0.5, 0.48)
+	var col := Color(1, 0.55, 0.05, 0.95 * a)
+	for side in [-1.0, 1.0]:
+		var sd: float = side
+		var from: float = PI * 0.5 - sd * 0.35
+		var to: float = PI * 0.5 - sd * 1.15
+		o.draw_arc(c + Vector2(0, -150), 250.0, from, to, 24, col, 9.0, true)
+		var tip_ang: float = to
+		var tip := c + Vector2(0, -150) + Vector2(cos(tip_ang), sin(tip_ang)) * 250.0
+		var dir: Vector2 = Vector2(-sin(tip_ang), cos(tip_ang)) * -sd
+		o.draw_colored_polygon(PackedVector2Array([tip + dir * 26.0, tip + dir.orthogonal() * 16.0, tip - dir.orthogonal() * 16.0]), col)
+	var label := "Drag to turn it"
+	var fs := 30
+	var w := font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + 36
+	var r := Rect2(c.x - w / 2, c.y + 150, w, 52)
+	o.draw_rect(r, Color(0.35, 0.2, 0.05, 0.85 * a))
+	o.draw_string(font, r.position + Vector2(18, 37), label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(1, 0.95, 0.8, a))
+
+
 func _draw_quest() -> void:
+	_draw_turn_hint()
 	if quest == "" or hive == null or model.facing_back() or model.spin != roundf(model.spin / PI) * PI:
 		return
 	var o := overlay
