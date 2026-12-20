@@ -115,3 +115,4 @@ const HIVE_ROOM := ["Full up. Tap it twice.", "pointing"]
 
 const STARVED := ["Some starved. Keep honey for 'em.", "sad"]
 
+const QUEEN_QUEST := ["Full up. Before we add room, let's find the queen. Tap the hive twice.", "pointing"]

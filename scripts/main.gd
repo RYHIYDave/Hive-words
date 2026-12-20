@@ -139,6 +139,7 @@ var flash_rect: ColorRect
 # First-run walkthrough: "" when off, else spell, soldier, hive, inhive, start, day.
 var tut_step := ""
 var pointer_was := false
+var queen_quest := false   # next hive opening runs "find the queen"
 var pointer: Control
 var hive_view: Control
 
@@ -1348,6 +1349,8 @@ func _debug_boxes() -> void:
 		h.honey = h.cap() * 0.7
 	if typeof(q) == TYPE_STRING and "calm" in q:
 		field.hold_spawns = true   # no critters, for screenshots
+	if typeof(q) == TYPE_STRING and "queen" in q:
+		queen_quest = true   # next hive opening runs "find the queen"
 	if typeof(q) == TYPE_STRING and "dusk" in q:
 		# Jump to the end-of-day report, for screenshots.
 		get_tree().create_timer(1.5).timeout.connect(_wave_cleared)
@@ -1376,6 +1379,9 @@ func _open_hive() -> void:
 		"nurses": h.nurses, "drones": drones})
 	# Brian steps out while the hive is open, so nothing covers it (David).
 	brian.set_hold(true)
+	if queen_quest:
+		queen_quest = false
+		hive_view.start_quest()
 	pointer_was = pointer.visible
 	pointer.visible = false
 	sfx.play("tap")
@@ -1388,6 +1394,8 @@ func _open_hive() -> void:
 func _close_hive() -> void:
 	hive_view.visible = false
 	brian.set_hold(false)
+	if hive_view.quest != "":
+		queen_quest = true   # closed partway: pick it up next time
 	pointer.visible = pointer_was and tut_step != ""
 	_refresh()
 	_tut_event("close")
@@ -1974,7 +1982,10 @@ func _process(delta: float) -> void:
 			var bound: bool = h.honey_bound()
 			if bound and not bound_seen.get(h, false):
 				alert("Hive %d's frames are full! Harvest or add comb." % (h.slot_index + 1), "info", 4.0)
-				if tip("hive_room", [L.HIVE_ROOM], true):
+				# First time a hive fills: the "find the queen" walkthrough
+				# (David), the player's first real look inside.
+				if tip("find_queen", [L.QUEEN_QUEST], true):
+					queen_quest = true
 					_point_hive(h)
 			bound_seen[h] = bound
 		# Small hive beetle larvae spoil honey through the day.

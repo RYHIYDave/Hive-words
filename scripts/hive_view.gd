@@ -11,6 +11,8 @@ signal frame_tapped(box: int, frame: int)
 signal frame_action(box: int, frame: int, kind: String)
 signal add_box(type: String)
 signal closed
+## The "find the queen" walkthrough finished (first hive visit).
+signal quest_done
 
 const D := preload("res://scripts/game_data.gd")
 const Hive3DScript := preload("res://scripts/hive3d.gd")
@@ -45,6 +47,18 @@ var viewport: SubViewport
 var model: Node3D
 var held := Vector2i(-1, -1)
 var pulled_once := false
+# "Find the queen" (David): pull a brood frame, see brood, pollen, nectar and
+# capped honey light up one at a time, then find the frame with the queen.
+var quest := ""               # "", "pull_brood", "parts", "find_queen", "queen"
+var quest_tab := Vector2i(-1, -1)
+var quest_part := 0
+var overlay: Control   # sits above the 3D view, for the walkthrough rings
+const PARTS := [
+	["Brood: baby bees", Vector2(0.5, 0.66), 80.0],
+	["Pollen: bee bread", Vector2(0.6, 0.1), 40.0],
+	["Nectar: not honey yet", Vector2(0.14, 0.3), 40.0],
+	["Capped honey", Vector2(0.92, 0.07), 38.0],
+]
 
 
 func _ready() -> void:
@@ -80,6 +94,12 @@ func _ready() -> void:
 	action_button = _button(Vector2(170, by + 86), Vector2(380, 66), func(): frame_action.emit(held.x, held.y, action))
 	action_button.icon_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	action_button.add_theme_constant_override("icon_max_width", 28)
+	overlay = Control.new()
+	overlay.position = Vector2.ZERO
+	overlay.size = size
+	overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(overlay)
+	overlay.draw.connect(_draw_quest)
 	_show_hold_buttons(false)
 	visible = false
 
@@ -113,6 +133,8 @@ func open(h: Node2D, name: String, bees: Dictionary = {}) -> void:
 	title = name
 	note.text = ""
 	held = Vector2i(-1, -1)
+	quest = ""
+	quest_tab = Vector2i(-1, -1)
 	visible = true
 	_show_hold_buttons(false)
 	model.build(h, bees)
@@ -127,7 +149,10 @@ func refresh() -> void:
 	if hive == null:
 		return
 	# One hint until the player has pulled a frame; no stats (David: too much text).
-	hint.text = "" if pulled_once else "Slide along the tabs to pull a frame."
+	if quest != "":
+		_quest_hint()
+	else:
+		hint.text = "" if pulled_once else "Slide along the tabs to pull a frame."
 	deep_button.text = "Buy a deep in the shop" if hive.can_add("deep") else "Deeps full"
 	deep_button.disabled = not hive.can_add("deep")
 	super_button.text = "Buy a super in the shop" if hive.can_add("super") else "Supers full"
@@ -182,8 +207,9 @@ func _show_hold_buttons(on: bool) -> void:
 func _on_picked(bi: int, fi: int) -> void:
 	held = Vector2i(bi, fi)
 	pulled_once = true
+	_quest_picked(bi, fi)
 	_show_hold_buttons(true)
-	note.text = _describe(bi, fi)
+	note.text = _describe(bi, fi) if quest == "" else ""
 	refresh()
 
 
@@ -267,6 +293,8 @@ func _gui_input(ev: InputEvent) -> void:
 			pressing = true
 			scrub = t
 			model.hover(t.x, t.y)
+		elif _quest_tap():
+			pass
 		elif VIEW.has_point(pos):
 			model.tap(pos - VIEW.position)
 	elif pressing:
@@ -293,6 +321,7 @@ func _draw() -> void:
 	draw_string(font, Vector2(PANEL.position.x, PANEL.position.y + 50), title,
 		HORIZONTAL_ALIGNMENT_CENTER, PANEL.size.x, 34, INK)
 	_draw_tabs()
+	overlay.queue_redraw()
 
 
 func _draw_tabs() -> void:
@@ -314,6 +343,8 @@ func _draw_tabs() -> void:
 				draw_rect(r.grow(3), Color(1, 0.85, 0.2, 0.35 + 0.5 * pulse), false, 4.0)
 			_draw_tab_face(r, f, hive.boxes[bi]["type"] == "deep", a == "" and not f.has("qcell"))
 			var here := Vector2i(bi, fi)
+			if here == quest_tab and quest in ["pull_brood", "find_queen"] and here != held:
+				draw_rect(r.grow(5), Color(1, 0.45, 0.0, 0.5 + 0.5 * pulse), false, 6.0)
 			if here == scrub or here == held:
 				draw_rect(r.grow(2), INK, false, 3.0)
 			var c := r.get_center()
@@ -360,3 +391,97 @@ func _draw_tab_face(r: Rect2, f: Dictionary, deep: bool, show_icon: bool) -> voi
 	var c := r.get_center()
 	draw_circle(c, s * 0.62, Color(1, 0.98, 0.9, 0.85))
 	draw_texture_rect(icon, Rect2(c - Vector2(w, s) / 2, Vector2(w, s)), false)
+
+
+func start_quest() -> void:
+	if model.queen_frame.x < 0:
+		return
+	# Any brood frame but the queen's, so finding her is its own step.
+	quest_tab = model.queen_frame
+	for bi in hive.boxes.size():
+		for fi in hive.boxes[bi]["frames"].size():
+			var f: Dictionary = hive.boxes[bi]["frames"][fi]
+			if f["drawn"] and f["use"] == "brood" and Vector2i(bi, fi) != model.queen_frame:
+				quest_tab = Vector2i(bi, fi)
+	quest = "pull_brood"
+	quest_part = 0
+	_quest_hint()
+
+
+func _quest_hint() -> void:
+	match quest:
+		"pull_brood": hint.text = "Pull the glowing frame"
+		"parts": hint.text = "Tap to see more"
+		"find_queen": hint.text = "Find the queen"
+		"queen": hint.text = "The queen! She lays up to 2,000 eggs a day."
+		_: hint.text = ""
+
+
+## Moves the walkthrough on when a frame comes out.
+func _quest_picked(bi: int, fi: int) -> void:
+	var here := Vector2i(bi, fi)
+	if quest == "pull_brood" and here == quest_tab:
+		quest = "queen" if here == model.queen_frame else "parts"
+		quest_part = 0
+	elif quest == "find_queen" and here == model.queen_frame:
+		quest = "queen"
+		get_tree().create_timer(5.0).timeout.connect(_finish_quest)
+	elif quest == "queen" and here == model.queen_frame:
+		pass
+	_quest_hint()
+
+
+func _quest_tap() -> bool:
+	if quest != "parts":
+		return false
+	quest_part += 1
+	if quest_part >= PARTS.size():
+		quest = "find_queen"
+		quest_tab = model.queen_frame
+	_quest_hint()
+	return true
+
+
+func _finish_quest() -> void:
+	if quest == "":
+		return
+	quest = ""
+	quest_tab = Vector2i(-1, -1)
+	_quest_hint()
+	quest_done.emit()
+
+
+func _draw_quest() -> void:
+	if quest == "" or hive == null:
+		return
+	var o := overlay
+	var pulse := 0.5 + 0.5 * sin(clock * 6.0)
+	var spot := Vector2(-1, -1)
+	var label := ""
+	var rad := 50.0
+	if quest == "parts" and held.x >= 0:
+		var part: Array = PARTS[quest_part]
+		spot = model.face_point(part[1])
+		label = part[0]
+		rad = part[2]
+	elif quest == "queen":
+		spot = model.queen_point()
+		label = "Queen"
+		rad = 40.0
+	if spot.x < 0:
+		return
+	var c := VIEW.position + spot
+	o.draw_arc(c, rad + 6.0 * pulse, 0, TAU, 48, Color(1, 0.45, 0.0, 0.9), 7.0, true)
+	o.draw_arc(c, rad + 6.0 * pulse, 0, TAU, 48, Color(1, 1, 0.7, 0.6), 2.0, true)
+	# A wax chip with the name, above the ring (below it near the top).
+	var fs := 28
+	var w := font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + 30
+	var y := c.y - rad - 56 if c.y - rad - 56 > VIEW.position.y else c.y + rad + 10
+	var r := Rect2(clampf(c.x - w / 2, VIEW.position.x, VIEW.end.x - w), y, w, 46)
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.98, 0.72, 0.15)
+	sb.border_color = Color(0.55, 0.3, 0.05)
+	sb.set_border_width_all(3)
+	sb.set_corner_radius_all(12)
+	o.draw_style_box(sb, r)
+	o.draw_string(font, r.position + Vector2(15, 33), label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, INK)

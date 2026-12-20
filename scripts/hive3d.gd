@@ -579,3 +579,23 @@ func _mat_key(face: String, h: float) -> String:
 	if h < DEEP_H and (face == "honey_capped" or face == "nectar"):
 		return "super_" + face
 	return face
+
+
+## Where a spot on the held frame's comb is on screen (viewport pixels).
+## `uv` is 0..1 across the photo, (0, 0) top left.
+func face_point(uv: Vector2) -> Vector2:
+	if inspected < 0:
+		return Vector2(-1, -1)
+	var n: Node3D = frames[inspected]["node"]
+	var q: MeshInstance3D = n.get_node("face_pos")
+	var sz: Vector2 = (q.mesh as QuadMesh).size
+	var local := Vector3((uv.x - 0.5) * sz.x, (0.5 - uv.y) * sz.y, 0.0)
+	return cam.unproject_position(q.global_transform * local)
+
+
+## The queen's spot on screen, if she's on the held frame.
+func queen_point() -> Vector2:
+	for c in crawlers:
+		if c["queen"] and is_instance_valid(c["sprite"]):
+			return cam.unproject_position((c["sprite"] as Sprite3D).global_position)
+	return Vector2(-1, -1)

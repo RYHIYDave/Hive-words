@@ -82,6 +82,28 @@ func _init() -> void:
 	main._on_frame_action(bf[0], bf[1], "beetles")
 	expect(hh.beetle_frames().is_empty(), "squashed")
 	main._close_hive()
+	# "Find the queen": first hive visit walks through a brood frame, then her.
+	main.queen_quest = true
+	main.field.select_hive(main.field.hives[0])
+	for fi in [2, 3]:   # the split above took this hive's brood; give it some back
+		main.field.hives[0].boxes[0]["frames"][fi]["drawn"] = true
+		main.field.hives[0].boxes[0]["frames"][fi]["use"] = "brood"
+	main._open_hive()
+	var hv: Control = main.hive_view
+	expect(hv.quest == "pull_brood", "opening the hive starts find-the-queen, got %s qf=%s vis=%s" % [hv.quest, hv.model.queen_frame, hv.visible])
+	if hv.quest == "pull_brood":
+		hv._on_picked(hv.quest_tab.x, hv.quest_tab.y)
+		var qn: bool = hv.quest_tab == hv.model.queen_frame
+		expect(hv.quest == ("queen" if qn else "parts"), "pulling the glowing frame shows its parts")
+		if not qn:
+			for i in hv.PARTS.size():
+				hv._quest_tap()
+			expect(hv.quest == "find_queen", "after the parts: find the queen")
+			hv._on_picked(hv.model.queen_frame.x, hv.model.queen_frame.y)
+			expect(hv.quest == "queen", "her frame shows the queen")
+		hv._finish_quest()
+		expect(hv.quest == "", "walkthrough done")
+	main._close_hive()
 	# Long-word defenses fire when an attacker comes near the hive.
 	var dh: Node2D = main.field.hives[0]
 	main.field._spawn("raccoon", "left", dh.position + Vector2(60, 0))
