@@ -34,11 +34,7 @@ const FACE_MOOD := {
 	"nervous": "alarmed",
 }
 var face := "grumpy"
-const CALMER := {
-	"angry": "stern", "sleepy": "grumpy", "excited": "pleased", "laughing": "chuckle",
-	"alarmed": "determined", "surprised": "suspicious", "pointing": "teaching",
-	"exasperated": "sigh", "nervous": "worried",
-}
+const CALMER := {}   # faces redrawn subtle (David 16:23); kept for future tweaks
 
 
 var compact := false
