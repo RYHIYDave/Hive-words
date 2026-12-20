@@ -26,7 +26,6 @@ const INK := Color(0.24, 0.13, 0.03)
 var hive: Node2D
 var title := "Hive"
 var font: Font
-var info: Label
 var hint: Label
 var deep_button: Button
 var super_button: Button
@@ -39,15 +38,14 @@ var note: Label
 var viewport: SubViewport
 var model: Node3D
 var held := Vector2i(-1, -1)
+var pulled_once := false
 
 
 func _ready() -> void:
 	font = ThemeDB.fallback_font
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	size = Vector2(720, 1280)
-	info = _label(PANEL.position + Vector2(24, 64), Vector2(PANEL.size.x - 48, 70), 20, INK)
-	hint = _label(Vector2(PANEL.position.x + 24, VIEW.position.y - 6), Vector2(PANEL.size.x - 48, 30), 17, Color(0.45, 0.3, 0.12))
-	hint.text = "Slide along the tabs below and let go to pull a frame. Brown = brood, gold = honey."
+	hint = _label(Vector2(PANEL.position.x + 24, PANEL.position.y + 70), Vector2(PANEL.size.x - 48, 34), 20, Color(0.45, 0.3, 0.12))
 	var box := SubViewportContainer.new()
 	box.position = VIEW.position
 	box.size = VIEW.size
@@ -64,7 +62,7 @@ func _ready() -> void:
 	viewport.add_child(model)
 	model.frame_picked.connect(_on_picked)
 	model.frame_returned.connect(_on_returned)
-	note = _label(Vector2(PANEL.position.x + 24, TABS.end.y + 2), Vector2(PANEL.size.x - 48, 108), 15, Color(0.55, 0.28, 0.02))
+	note = _label(Vector2(PANEL.position.x + 24, TABS.end.y + 2), Vector2(PANEL.size.x - 48, 108), 20, Color(0.55, 0.28, 0.02))
 	var by := PANEL.end.y - 170
 	deep_button = _button(Vector2(44, by), Vector2(306, 70), func(): add_box.emit("deep"))
 	super_button = _button(Vector2(370, by), Vector2(306, 70), func(): add_box.emit("super"))
@@ -122,9 +120,8 @@ func flash(text: String) -> void:
 func refresh() -> void:
 	if hive == null:
 		return
-	info.text = "Holds %d honey (has %d). Room for %d foragers and %d guards.\nComb drawn on %d of %d frames." % [
-		int(hive.cap()), int(hive.honey), hive.worker_cap(), hive.soldier_cap(),
-		hive.drawn_frames(), hive.total_frames()]
+	# One hint until the player has pulled a frame; no stats (David: too much text).
+	hint.text = "" if pulled_once else "Slide along the tabs to pull a frame."
 	deep_button.text = "Buy a deep in the shop" if hive.can_add("deep") else "Deeps full"
 	deep_button.disabled = not hive.can_add("deep")
 	super_button.text = "Buy a super in the shop" if hive.can_add("super") else "Supers full"
@@ -132,11 +129,7 @@ func refresh() -> void:
 	if held.x >= 0:
 		var f: Dictionary = hive.boxes[held.x]["frames"][held.y]
 		var deep: bool = hive.boxes[held.x]["type"] == "deep"
-		use_button.disabled = not deep
-		use_button.text = ("Make it a honey frame" if f["use"] == "brood" else "Make it a brood frame") if deep else "Supers: honey only"
-		if f.has("qcell"):
-			use_button.text = "Queen cell on it"
-			use_button.disabled = true
+		use_button.text = "Make it honey" if f["use"] == "brood" else "Make it brood"
 		action = _action_for(held.x, held.y)
 		match action:
 			"split": action_button.text = "Split with this queen"
@@ -168,16 +161,21 @@ func harvest_cash() -> int:
 
 
 func _show_hold_buttons(on: bool) -> void:
-	use_button.visible = on
+	var can_switch := false
+	if on and held.x >= 0:
+		can_switch = hive.boxes[held.x]["type"] == "deep" and not hive.boxes[held.x]["frames"][held.y].has("qcell")
+	use_button.visible = on and can_switch
+	back_button.position.x = 370.0 if can_switch else (720.0 - back_button.size.x) / 2.0
 	back_button.visible = on
 	action_button.visible = on and action != ""
 	done_button.visible = not action_button.visible
-	deep_button.visible = not on
-	super_button.visible = not on
+	deep_button.visible = false   # boxes are bought in the shop
+	super_button.visible = false
 
 
 func _on_picked(bi: int, fi: int) -> void:
 	held = Vector2i(bi, fi)
+	pulled_once = true
 	_show_hold_buttons(true)
 	note.text = _describe(bi, fi)
 	refresh()
@@ -191,35 +189,26 @@ func _on_returned() -> void:
 	refresh()
 
 
-## What you're looking at on the frame in your hands.
+## What you're looking at on the frame in your hands: one short line,
+## the most important thing first.
 func _describe(bi: int, fi: int) -> String:
 	var f: Dictionary = hive.boxes[bi]["frames"][fi]
-	var where := "%s, frame %d" % ["Deep" if hive.boxes[bi]["type"] == "deep" else "Super", fi + 1]
-	var t := ""
+	if f.has("qcell"):
+		return "Capped queen cell! Split now, or they swarm tomorrow." if f["qcell"] == "capped" else "Queen cell, full of royal jelly. Capped by morning."
+	if f.get("pest", "") == "beetles":
+		return "Small hive beetles! They spoil the honey."
+	if hive.mites and f["use"] == "brood" and f["drawn"]:
+		return "Varroa mites: red dots on the bees."
+	if model.inspected_has_queen():
+		return "There's the queen! Long body, slow walk."
 	var face: String = model.frames[model.inspected]["face"] if model.inspected >= 0 else ""
 	match face:
-		"foundation":
-			t = "Bare wax foundation. Spell 3-letter words and the bees will draw it into comb (for %s)." % f["use"]
-		"brood":
-			t = "A brood nest. Middle: CAPPED BROOD (tan caps, bees pupating). Ring: LARVAE (white grubs in jelly), then EGGS (tiny white rice grains). Then POLLEN (colored), and CAPPED HONEY (white caps) on top. Pale nurse bees feed the larvae."
-		"brood_young":
-			t = "Young brood: lots of EGGS (tiny white grains) and LARVAE (white grubs), little capped brood yet. This queen is still building up."
-		"honey_capped":
-			t = "CAPPED HONEY: white wax caps go on once bees fan the nectar down to honey. A band of shiny UNCAPPED NECTAR below is still drying."
-		"nectar":
-			t = "UNCAPPED NECTAR: shiny, wet cells. Bees fan it with their wings until it thickens into honey, then cap it."
-		_:
-			t = "Drawn comb, empty. Waiting for nectar."
-	if f.get("pest", "") == "beetles":
-		t = "SMALL HIVE BEETLES! Dark little beetles scurry for the corners. Their larvae slime the honey and spoil it. Squash 'em. " + t
-	elif hive.mites and f["use"] == "brood" and f["drawn"]:
-		t = "VARROA MITES: little red-brown dots on the bees and in the capped brood. They feed on the bees and spread viruses. " + t
-	if f.has("qcell"):
-		t = ("A capped QUEEN CELL hangs off the bottom, shaped like a peanut. A new queen is pupating inside. Split now, or tomorrow the colony swarms. " if f["qcell"] == "capped"
-			else "A QUEEN CELL hangs off the bottom, open and full of royal jelly. The bees cap it overnight. ") + t
-	if model.inspected_has_queen():
-		t = "There's the queen! Long body, slow walk. She's laying at %d%%. " % int(round(hive.laying * 100)) + t
-	return where + ": " + t
+		"foundation": return "Bare foundation. Bees still need to draw comb."
+		"brood": return "Brood: capped pupae, larvae and eggs."
+		"brood_young": return "Young brood: eggs and larvae."
+		"honey_capped": return "Capped honey."
+		"nectar": return "Nectar, still drying into honey."
+	return "Empty comb, waiting for nectar."
 
 
 ## Called after the held frame changes, to redo its look.
@@ -316,6 +305,8 @@ func _draw_tabs() -> void:
 			if f["drawn"]:
 				col = Color(0.55, 0.33, 0.12) if f["use"] == "brood" else Color(1, 0.76, 0.18)
 			var a := _action_for(bi, fi)
+			if a == "harvest" and not hive.honey_bound():
+				a = ""
 			if a != "" or f.has("qcell"):
 				draw_rect(r.grow(3), Color(1, 0.85, 0.2, 0.35 + 0.5 * pulse), false, 4.0)
 			draw_rect(r, col)

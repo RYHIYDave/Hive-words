@@ -150,7 +150,6 @@ func build(h: Node2D, info: Dictionary) -> void:
 			_excluder(y - GAP * 0.5)
 		_box(y, bh, deep)
 		box_spans.append({"bi": bi, "y": y, "h": bh})
-		_label(Vector3(0, y + bh + 0.07, L / 2 + 0.02), "Deep (brood box)" if deep else "Honey super")
 		var inner := W - 2.0 * WALL
 		for fi in box["frames"].size():
 			var f: Dictionary = box["frames"][fi]
