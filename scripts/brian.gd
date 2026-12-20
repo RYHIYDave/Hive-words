@@ -15,6 +15,7 @@ var showing := false
 var mood := "grumpy"        # base mood: grumpy, pleased, alarmed
 var blink := 0.0
 var talk := 0.0
+var linger := 0.0   # seconds a finished line has been up; it closes itself (David 12:53)
 # Illustrated portraits (res://art/brian_<face>.png). When none load, the
 # code-drawn face is used instead.
 var portraits := {}
@@ -137,9 +138,10 @@ func _next() -> void:
 	_pick_face()
 	label.visible_ratio = 0.0
 	talk = 0.0
+	linger = 0.0
 	showing = true
 	visible = not hold
-	hint.text = "tap to continue" if queue.size() > 0 else "tap to close"
+	hint.text = ""
 	line_shown.emit(label.text)
 
 
@@ -164,6 +166,11 @@ func _process(delta: float) -> void:
 		talk += delta
 		var n := maxi(label.get_total_character_count(), 1)
 		label.visible_ratio = minf(1.0, talk * 60.0 / n)
+	elif showing:
+		# Enough time to read it, then on to the next line or away.
+		linger += delta
+		if linger > 2.5 + label.get_total_character_count() * 0.035:
+			_next()
 	queue_redraw()
 
 
