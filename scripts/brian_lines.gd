@@ -4,8 +4,10 @@ extends RefCounted
 ## lot, cares a lot, never mean to the player. Each entry is [text, face]:
 ## the portrait that fits the line (see Brian.FACE_MOOD for the full list).
 
+# Brian hands over your first hive (David): he sets it down as he talks.
 const INTRO := [
-	["Name's [b]Brian[/b]. Watch close, I don't repeat myself. Much.", "skeptical"],
+	["Name's [b]Brian[/b]. Here. Your first hive.", "proud"],
+	["Took me all spring to raise these girls. Keepin' bees alive is hard work. Don't make me regret it.", "stern"],
 ]
 
 

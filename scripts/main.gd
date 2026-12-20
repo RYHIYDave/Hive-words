@@ -537,10 +537,28 @@ func _greet() -> void:
 		if not tips_seen.has("intro"):
 			tips_seen["intro"] = true
 			lines = L.INTRO.slice(0, 2)
+			_hand_over_hive()
 		_tutorial("spell", lines)
 		return
 	if not tip("intro", L.INTRO, true):
 		brian.say([L.RETURNING[rng.randi_range(0, L.RETURNING.size() - 1)]], true)
+
+
+## Brian sets your first hive down in the meadow: it drops in and lands
+## with a thump and a puff of dust.
+func _hand_over_hive() -> void:
+	if field.hives.is_empty() or field.hives[0] == null:
+		return
+	var h: Node2D = field.hives[0]
+	var home: Vector2 = h.position
+	h.position = home - Vector2(0, 420)
+	var t := create_tween()
+	t.tween_interval(0.4)
+	t.tween_property(h, "position", home, 0.9).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
+	t.tween_callback(func():
+		field.puff(home + Vector2(0, 20))
+		sfx.play("comb")
+		_buzz(30))
 
 
 # --- Walkthrough ------------------------------------------------------------------
