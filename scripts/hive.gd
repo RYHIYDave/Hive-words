@@ -210,6 +210,33 @@ func toggle_frame(bi: int, fi: int) -> float:
 	return lost
 
 
+## How full each honey frame is, 0..1. Bees fill honey frames one at a
+## time: brood-box honey frames first, then supers, each box from the middle
+## out (David: frames should look different as they fill).
+func frame_fills() -> Dictionary:
+	var order: Array = []
+	for pass_type in ["deep", "super"]:
+		for bi in boxes.size():
+			if boxes[bi]["type"] != pass_type:
+				continue
+			var fr: Array = boxes[bi]["frames"]
+			var idx: Array = range(fr.size())
+			var mid := (fr.size() - 1) / 2.0
+			idx.sort_custom(func(a, b): return absf(a - mid) < absf(b - mid))
+			for fi in idx:
+				if fr[fi]["drawn"] and fr[fi]["use"] == "honey":
+					order.append(Vector2i(bi, fi))
+	# Brood frames hold a little honey too (the arch over the brood);
+	# the rest goes into honey frames.
+	var left := maxf(honey - drawn_frames("brood") * D.HONEY_PER_BROOD_FRAME * 0.5, 0.0)
+	var out := {}
+	for k in order:
+		var f := clampf(left / D.HONEY_PER_HONEY_FRAME, 0.0, 1.0)
+		out[k] = f
+		left -= f * D.HONEY_PER_HONEY_FRAME
+	return out
+
+
 func cap() -> float:
 	return drawn_frames("honey") * D.HONEY_PER_HONEY_FRAME + drawn_frames("brood") * D.HONEY_PER_BROOD_FRAME
 

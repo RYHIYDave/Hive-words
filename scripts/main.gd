@@ -1346,7 +1346,7 @@ func _debug_boxes() -> void:
 		for i in 10:
 			h.draw_next_frame()
 		h.nurses = 2
-		h.honey = h.cap() * 0.7
+		h.honey = h.cap() * 0.5
 	if typeof(q) == TYPE_STRING and "calm" in q:
 		field.hold_spawns = true   # no critters, for screenshots
 	if typeof(q) == TYPE_STRING and "queen" in q:

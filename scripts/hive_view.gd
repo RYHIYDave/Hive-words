@@ -23,6 +23,9 @@ const BEE_ICON := preload("res://art/bees/worker.png")
 const TAB_BROOD := preload("res://art/hive3d/frame_brood.png")
 const TAB_HONEY := preload("res://art/hive3d/frame_honey_capped.png")
 const TAB_SUPER := preload("res://art/hive3d/super_honey_capped.png")
+const TAB_COMB := preload("res://art/hive3d/comb.png")
+var fills := {}        # this hive's honey per frame, refreshed each draw
+var tab_key := Vector2i(-1, -1)
 
 const PANEL := Rect2(20, 92, 680, 1074)
 const VIEW := Rect2(30, 236, 660, 500)
@@ -325,6 +328,7 @@ func _draw() -> void:
 
 
 func _draw_tabs() -> void:
+	fills = hive.frame_fills()
 	var nb: int = hive.boxes.size()
 	var row_h := TABS.size.y / nb
 	var pulse := 0.5 + 0.5 * sin(clock * 6.0)
@@ -341,6 +345,7 @@ func _draw_tabs() -> void:
 				a = ""
 			if a != "" or f.has("qcell"):
 				draw_rect(r.grow(3), Color(1, 0.85, 0.2, 0.35 + 0.5 * pulse), false, 4.0)
+			tab_key = Vector2i(bi, fi)
 			_draw_tab_face(r, f, hive.boxes[bi]["type"] == "deep", a == "" and not f.has("qcell"))
 			var here := Vector2i(bi, fi)
 			if here == quest_tab and quest in ["pull_brood", "find_queen"] and here != held:
@@ -380,7 +385,15 @@ func _draw_tab_face(r: Rect2, f: Dictionary, deep: bool, show_icon: bool) -> voi
 	var aspect := r.size.x / r.size.y
 	var src_h := ts.y * 0.55
 	var src := Rect2(ts.x / 2 - src_h * aspect / 2, ts.y / 2 - src_h / 2, src_h * aspect, src_h)
-	draw_texture_rect_region(tex, r, src)
+	if brood:
+		draw_texture_rect_region(tex, r, src)
+	else:
+		# Empty comb, filled from the top as far as this frame's honey goes.
+		var fill: float = fills.get(tab_key, 0.0)
+		draw_texture_rect_region(TAB_COMB, r, Rect2(0, 0, 256, 256 / aspect))
+		if fill > 0.0:
+			var fr := Rect2(r.position, Vector2(r.size.x, r.size.y * fill))
+			draw_texture_rect_region(tex, fr, Rect2(src.position, Vector2(src.size.x, src.size.y * fill)))
 	draw_rect(r, Color(0.45, 0.28, 0.08), false, 2.0)
 	if not show_icon:
 		return
