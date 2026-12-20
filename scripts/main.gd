@@ -1420,21 +1420,19 @@ func _on_frame_tapped(bi: int, fi: int) -> void:
 	if h == null or not h.alive:
 		return
 	if h.boxes[bi]["type"] != "deep":
-		hive_view.flash("Supers sit above the queen excluder, so they hold honey only.")
+		hive_view.flash("Supers hold honey only.")
 		sfx.play("bad")
 		return
 	if h.boxes[bi]["frames"][fi].has("qcell"):
-		hive_view.flash("Leave the queen cell's frame as brood. The bees cap the cell overnight.")
+		hive_view.flash("Keep the queen cell frame as brood.")
 		sfx.play("bad")
 		return
 	var lost: float = h.toggle_frame(bi, fi)
 	var f: Dictionary = h.boxes[bi]["frames"][fi]
 	sfx.play("tap")
-	var msg := "Frame set to %s." % f["use"]
-	if not f["drawn"]:
-		msg += " Bees will build it that way when you spell a 3-letter word."
+	var msg := "Now a %s frame." % f["use"]
 	if lost > 0.0:
-		msg += " Less storage: %d honey spilled." % int(round(lost))
+		msg += " %d honey spilled." % int(round(lost))
 	hive_view.frame_changed()
 	hive_view.flash(msg)
 	_refresh()
@@ -1466,7 +1464,7 @@ func _on_frame_action(bi: int, fi: int, kind: String) -> void:
 			sfx.play("comb")
 			_unlock("harvest")
 			tip("harvest", [L.HARVEST])
-			hive_view.flash("Harvested %d honey of capped comb: +$%d. The bees get the empty comb back to refill." % [int(amount), got])
+			hive_view.flash("Harvested! +$%d" % got)
 			field.float_text(h.position + Vector2(0, -80), "+$%d" % got, Color(0.6, 1, 0.5), 26)
 		"beetles":
 			if h.honey < D.BEETLE_COST:
@@ -1476,7 +1474,7 @@ func _on_frame_action(bi: int, fi: int, kind: String) -> void:
 			h.honey -= D.BEETLE_COST
 			h.boxes[bi]["frames"][fi].erase("pest")
 			sfx.play("hit")
-			hive_view.flash("Squashed! An oil trap between the frames catches the stragglers.")
+			hive_view.flash("Beetles squashed!")
 		"mites":
 			if h.honey < D.MITE_CHECK_COST:
 				hive_view.flash("Need %d honey for a mite check." % int(D.MITE_CHECK_COST))
@@ -1486,7 +1484,7 @@ func _on_frame_action(bi: int, fi: int, kind: String) -> void:
 			var n: int = field.clear_mites()
 			h.mites = false
 			sfx.play("comb")
-			hive_view.flash("Mite check done: %d workers cleaned. Real beekeepers count mites with a sugar roll, then treat." % n)
+			hive_view.flash("Mites treated on %d bees." % n)
 	hive_view.frame_changed()
 	_refresh()
 
