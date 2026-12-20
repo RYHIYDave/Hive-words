@@ -44,7 +44,7 @@ var hold_spawns := false
 var planted := 0                # flowers planted by the player this run
 ## Plants the player can put down, in order. A map sets this to its own
 ## real honey plants (Maps.get_map(id)["flowers"]).
-var plant_kinds: Array = FlowerScript.KINDS
+var plant_kinds: Array = D.BLOOMS[D.SEASON]
 var hp_scale := 1.0
 var varroa_timer := 0.0
 var varroa_active := false
@@ -71,7 +71,7 @@ func _ready() -> void:
 	for i in FLOWER_SPOTS.size():
 		var f: Node2D = FlowerScript.new()
 		f.position = FLOWER_SPOTS[i]
-		f.kind = FlowerScript.KINDS[i % FlowerScript.KINDS.size()]
+		f.kind = plant_kinds[i % plant_kinds.size()]
 		f.scale = Vector2(1.35, 1.35)
 		units_layer.add_child(f)
 		flowers.append(f)

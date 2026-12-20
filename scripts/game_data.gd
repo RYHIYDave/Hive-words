@@ -88,6 +88,14 @@ const COMBO_MAX := 5
 const PANGRAM_CASH := 25
 const GOAL_CASH := 5
 const SEASON := "Spring"
+# What's really in bloom each season (David: goldenrod is a fall flower).
+# Dandelion: early spring. White clover: late spring into summer.
+# Yellow star-thistle: June to fall. Goldenrod: late summer and fall.
+const BLOOMS := {
+	"Spring": ["dandelion", "clover"],
+	"Summer": ["clover", "star_thistle"],
+	"Fall": ["goldenrod", "star_thistle"],
+}
 
 # --- Shop (build phase) ----------------------------------------------------------
 # Honey sells for cash; cash buys real beekeeping supplies.
