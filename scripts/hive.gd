@@ -2,7 +2,7 @@ class_name Hive
 extends Node2D
 ## A Langstroth hive on a fixed slot: a stack of boxes (deeps at the bottom,
 ## honey supers on top), each holding frames. Drawn honey frames store honey
-## (health + currency), drawn brood frames raise the colony's bee caps.
+## (the colony's food, and the player's currency), drawn brood frames raise the colony's bee caps.
 
 const D := preload("res://scripts/game_data.gd")
 const IsoScript := preload("res://scripts/iso.gd")
@@ -11,7 +11,7 @@ var field: Node2D
 var slot_index := 0
 var honey := D.START_HONEY
 var boxes: Array = []        # bottom to top: {"type": "deep"/"super", "frames": [{"use", "drawn"}]}
-var structure := D.HIVE_STRUCTURE
+var harm := 0.0   # damage taken toward the next bee lost
 var nectar := 0.0            # gathered during this wave, becomes honey at wave end
 var soldier_target := 0      # soldiers earned by words; lost ones re-hatch for honey
 var sealed := false          # propolis seal (8-letter word): thieves can't get in today
@@ -184,6 +184,7 @@ func draw_next_frame() -> Array:
 		for fi in _centre_out(frames.size()):
 			if not frames[fi]["drawn"]:
 				frames[fi]["drawn"] = true
+				rebalance()
 				return [bi, fi]
 	return []
 
@@ -197,17 +198,68 @@ static func _centre_out(n: int) -> Array:
 	return out
 
 
-## Switches a deep frame between brood and honey. Supers are honey only.
-## Returns honey lost if storage shrank below what the hive holds.
-func toggle_frame(bi: int, fi: int) -> float:
-	var box: Dictionary = boxes[bi]
-	if box["type"] != "deep":
-		return 0.0
-	var f: Dictionary = box["frames"][fi]
-	f["use"] = "honey" if f["use"] == "brood" else "brood"
-	var lost := maxf(honey - cap(), 0.0)
-	honey -= lost
-	return lost
+## The bees decide what each frame holds, not the beekeeper (David 12:24).
+## Once a super has drawn comb, they move honey up out of the brood box,
+## one frame at a time (as long as the honey still fits), and the queen
+## lays in the frames they cleared. The outer two frames of a deep stay honey.
+## Returns how many frames turned to brood.
+func rebalance() -> int:
+	var turned := 0
+	while true:
+		var super_room := 0
+		for b in boxes:
+			if b["type"] == "super":
+				for f in b["frames"]:
+					if f["drawn"]:
+						super_room += 1
+		if super_room == 0:
+			return turned
+		var pick := Vector2i(-1, -1)
+		for bi in boxes.size():
+			if boxes[bi]["type"] != "deep" or pick.x >= 0:
+				continue
+			var fr: Array = boxes[bi]["frames"]
+			for fi in _centre_out(fr.size()):
+				if fi == 0 or fi == fr.size() - 1:
+					continue
+				if fr[fi]["drawn"] and fr[fi]["use"] == "honey":
+					pick = Vector2i(bi, fi)
+					break
+		if pick.x < 0:
+			return turned
+		# Only if the honey still fits once this frame holds brood instead.
+		if honey > cap() - (D.HONEY_PER_HONEY_FRAME - D.HONEY_PER_BROOD_FRAME):
+			return turned
+		boxes[pick.x]["frames"][pick.y]["use"] = "brood"
+		turned += 1
+	return turned
+
+
+## How full each honey frame is, 0..1. Bees fill honey frames one at a
+## time: brood-box honey frames first, then supers, each box from the middle
+## out (David: frames should look different as they fill).
+func frame_fills() -> Dictionary:
+	var order: Array = []
+	for pass_type in ["deep", "super"]:
+		for bi in boxes.size():
+			if boxes[bi]["type"] != pass_type:
+				continue
+			var fr: Array = boxes[bi]["frames"]
+			var idx: Array = range(fr.size())
+			var mid := (fr.size() - 1) / 2.0
+			idx.sort_custom(func(a, b): return absf(a - mid) < absf(b - mid))
+			for fi in idx:
+				if fr[fi]["drawn"] and fr[fi]["use"] == "honey":
+					order.append(Vector2i(bi, fi))
+	# Brood frames hold a little honey too (the arch over the brood);
+	# the rest goes into honey frames.
+	var left := maxf(honey - drawn_frames("brood") * D.HONEY_PER_BROOD_FRAME * 0.5, 0.0)
+	var out := {}
+	for k in order:
+		var f := clampf(left / D.HONEY_PER_HONEY_FRAME, 0.0, 1.0)
+		out[k] = f
+		left -= f * D.HONEY_PER_HONEY_FRAME
+	return out
 
 
 func cap() -> float:
@@ -252,20 +304,52 @@ func spendable() -> float:
 	return maxf(honey - cap() * D.SAFETY_FLOOR, 0.0)
 
 
+## Every bee in the colony: guards, foragers, and the new bees and nurses
+## at home. This is the hive's health.
+func population() -> int:
+	var n := young + nurses
+	if field:
+		n += field.bees_of(self, "soldier") + field.bees_of(self, "worker")
+	return n
+
+
+## Attackers hurt the colony: every BEE_LIFE of harm costs a bee.
 func damage(amount: float) -> void:
 	if not alive:
 		return
-	structure -= amount
+	harm += amount
 	hit_flash = 0.15
-	if structure <= 0.0:
-		structure = 0.0
+	while harm >= D.BEE_LIFE:
+		harm -= D.BEE_LIFE
+		if not lose_bee():
+			break
+	check_colony()
+
+
+## One bee dies: new bees and nurses first (they're inside), then
+## foragers, then guards. False if there was no one left.
+func lose_bee() -> bool:
+	if young > 0:
+		young -= 1
+		return true
+	if nurses > 0:
+		nurses -= 1
+		return true
+	if field:
+		for role in ["worker", "soldier"]:
+			for bee in field.bees:
+				if is_instance_valid(bee) and not bee.dead and bee.hive == self and bee.role == role:
+					bee.die(false)
+					return true
+	return false
+
+
+## A hive with no bees left is lost.
+func check_colony() -> void:
+	if alive and population() <= 0:
 		alive = false
 		if field:
 			field.on_hive_destroyed(self)
-
-
-func repair(amount: float) -> void:
-	structure = minf(structure + amount, D.HIVE_STRUCTURE)
 
 
 func _process(delta: float) -> void:
@@ -415,9 +499,10 @@ func _draw() -> void:
 		p.y -= HIVE_ART[t]["h"]
 	_draw_part("lid", p, tint)
 	_draw_cues(p + Vector2(0, -40))
-	# Honey bar (gold) and structure bar (green) under the hive.
+	# Honey bar (gold) and colony bar (green: bees vs. room for them) under the hive.
 	var bw := 76.0
 	draw_rect(Rect2(-bw / 2, 46, bw, 7), Color(0, 0, 0, 0.45))
 	draw_rect(Rect2(-bw / 2, 46, bw * clampf(honey / cap(), 0, 1), 7), Color(1, 0.75, 0.1))
 	draw_rect(Rect2(-bw / 2, 55, bw, 5), Color(0, 0, 0, 0.45))
-	draw_rect(Rect2(-bw / 2, 55, bw * clampf(structure / D.HIVE_STRUCTURE, 0, 1), 5), Color(0.4, 0.85, 0.4))
+	var room: int = maxi(worker_cap() + soldier_cap(), 1)
+	draw_rect(Rect2(-bw / 2, 55, bw * clampf(float(population()) / room, 0, 1), 5), Color(0.4, 0.85, 0.4))

@@ -14,6 +14,7 @@ const D := preload("res://scripts/game_data.gd")
 const TEX_WOOD := preload("res://art/hive3d/wood.png")
 const TEX_PAINT := preload("res://art/hive3d/paint.png")  # boxes are painted white outside
 const TEX_COMB := preload("res://art/hive3d/comb.png")
+const FILL_SHADER := preload("res://shaders/comb_fill.gdshader")
 # Whole-frame comb paintings, built from close-ups of real comb: brood nest
 # (capped brood, larvae, eggs, a pollen ring, capped honey arch), young brood,
 # capped honey, and uncapped nectar. Supers get their own wider cut.
@@ -50,6 +51,8 @@ var frames: Array = []          # [{node, box, frame, home: Transform3D, h}]
 var box_spans: Array = []       # [{bi, y, h}] where each box sits in the exploded stack
 var inspected := -1             # index into frames
 var busy := false
+var spin := 0.0                 # held frame turned around its upright, radians
+var show_tr := Transform3D()    # held frame's pose, facing the camera
 var crawlers: Array = []        # [{sprite, plane: Node3D, vel: Vector2, half: Vector2, queen}]
 var queen_frame := Vector2i(-1, -1)
 var mats := {}
@@ -140,7 +143,7 @@ func build(h: Node2D, info: Dictionary) -> void:
 				brood_spots.append(Vector2i(bi, fi))
 	if not brood_spots.is_empty():
 		queen_frame = brood_spots[randi() % brood_spots.size()]
-	var honey_fill := clampf(hive.honey / maxf(hive.cap(), 1.0), 0.0, 1.0)
+	var fills: Dictionary = hive.frame_fills()
 	var y := 0.0
 	for bi in hive.boxes.size():
 		var box: Dictionary = hive.boxes[bi]
@@ -154,13 +157,10 @@ func build(h: Node2D, info: Dictionary) -> void:
 		for fi in box["frames"].size():
 			var f: Dictionary = box["frames"][fi]
 			var x: float = -W / 2 + WALL + (fi + 0.5) * inner / box["frames"].size()
-			var local := 0.0
-			if f["drawn"] and f["use"] == "honey":
-				# Bees spread incoming nectar across every honey frame, so
-				# each one shows how full the hive is.
-				local = honey_fill
+			var local: float = fills.get(Vector2i(bi, fi), 0.0)
 			var face := _face_for(bi, fi, local)
 			var node := _frame(Vector3(x, y, 0), bh, face, f["use"])
+			_vary_face(node, face, bh, local, bi * 31 + fi * 7)
 			if f.has("qcell"):
 				_queen_cell(node, f["qcell"] == "capped")
 			frames.append({"node": node, "box": bi, "frame": fi, "home": node.transform, "h": bh, "face": face})
@@ -435,6 +435,8 @@ func pull_out(i: int) -> void:
 	var dist := (L / 0.82) / (2.0 * tan(deg_to_rad(cam.fov * 0.5)) * _aspect())
 	var center := cam.global_position - cam.global_transform.basis.z * dist
 	var show := Transform3D(b, center - b * Vector3(0, fh / 2, 0))
+	show_tr = show
+	spin = 0.0
 	_populate(n, fr)
 	var t := create_tween()
 	t.tween_property(n, "transform", up, 0.35).set_trans(Tween.TRANS_SINE)
@@ -445,10 +447,40 @@ func pull_out(i: int) -> void:
 		frame_picked.emit(fr["box"], fr["frame"]))
 
 
+## Tap and drag turns the frame in your hands to see the other side (David 12:27).
+func spin_by(d: float) -> void:
+	if inspected < 0 or busy:
+		return
+	spin += d
+	_apply_spin(spin)
+
+
+## Let go: it settles on whichever side faces you most.
+func settle() -> void:
+	if inspected < 0 or busy:
+		return
+	var target := roundf(spin / PI) * PI
+	create_tween().tween_method(_apply_spin, spin, target, 0.2).set_trans(Tween.TRANS_SINE)
+	spin = target
+
+
+func _apply_spin(a: float) -> void:
+	if inspected < 0:
+		return
+	var n: Node3D = frames[inspected]["node"]
+	n.transform = Transform3D(show_tr.basis * Basis(Vector3.UP, a), show_tr.origin)
+
+
+## True while the back of the held frame faces the camera.
+func facing_back() -> bool:
+	return cos(spin) < 0.0
+
+
 func put_back() -> void:
 	if inspected < 0:
 		return
 	busy = true
+	spin = 0.0
 	var fr: Dictionary = frames[inspected]
 	var n: Node3D = fr["node"]
 	var up: Transform3D = fr["home"]
@@ -518,10 +550,20 @@ func _populate(n: Node3D, fr: Dictionary) -> void:
 			_crawler(plane, TEX_DRONE, half, false, BEE_SIZE * 1.15)
 	if Vector2i(fr["box"], fr["frame"]) == queen_frame:
 		_crawler(plane, TEX_QUEEN, half * 0.6, true, BEE_SIZE * 1.5)
+	# The other side has its own bees.
+	var back := Node3D.new()
+	back.name = "bees"
+	n.get_node("face_neg").add_child(back)
+	for i in maxi(n_workers * 2 / 3, 2):
+		_crawler(back, TEX_WORKERS[(i + 1) % 2], half, false, BEE_SIZE)
 
 
 func _clear_face_bees(n: Node3D) -> void:
-	var face := n.get_node_or_null("face_pos")
+	for side in ["face_pos", "face_neg"]:
+		_clear_side(n.get_node_or_null(side))
+
+
+func _clear_side(face: Node3D) -> void:
 	if face == null:
 		return
 	var old := face.get_node_or_null("bees")
@@ -546,11 +588,13 @@ func update_held() -> void:
 		return
 	var fr: Dictionary = frames[inspected]
 	var f: Dictionary = hive.boxes[fr["box"]]["frames"][fr["frame"]]
-	var face := _face_for(fr["box"], fr["frame"], clampf(hive.honey / maxf(hive.cap(), 1.0), 0.0, 1.0))
+	var fill: float = hive.frame_fills().get(Vector2i(fr["box"], fr["frame"]), 0.0)
+	var face := _face_for(fr["box"], fr["frame"], fill)
 	fr["face"] = face
 	var n: Node3D = fr["node"]
 	for side in ["face_pos", "face_neg"]:
 		(n.get_node(side) as MeshInstance3D).material_override = mats[_mat_key(face, fr["h"])]
+	_vary_face(n, face, fr["h"], fill, fr["box"] * 31 + fr["frame"] * 7)
 	for c in n.get_children():
 		if c is MeshInstance3D and c.mesh is SphereMesh:
 			c.material_override = mats["tack_brood"] if f["use"] == "brood" else mats["tack_honey"]
@@ -575,7 +619,55 @@ func _face_for(bi: int, fi: int, fill: float) -> String:
 	return "comb"
 
 
+## Make each frame its own: honey frames get the filling shader at their own
+## level; brood frames are mirrored or shifted so neighbors don't match.
+func _vary_face(n: Node3D, face: String, h: float, fill: float, seed: int) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed + int(hive.slot_index) * 101
+	for side in ["face_pos", "face_neg"]:
+		var q: MeshInstance3D = n.get_node(side)
+		if face in ["nectar", "honey_capped", "comb"] and hive.boxes.size() > 0:
+			var m := ShaderMaterial.new()
+			m.shader = FILL_SHADER
+			var sup := h < DEEP_H
+			m.set_shader_parameter("tex_empty", TEX_COMB)
+			m.set_shader_parameter("tex_nectar", FACE_TEX["super_nectar" if sup else "nectar"])
+			m.set_shader_parameter("tex_capped", FACE_TEX["super_honey_capped" if sup else "honey_capped"])
+			m.set_shader_parameter("fill", fill)
+			# Cappings lag behind: bees cap a cell once its honey is ripe.
+			m.set_shader_parameter("capped", clampf((fill - 0.35) / 0.65, 0.0, 1.0))
+			m.set_shader_parameter("seed", rng.randf())
+			m.set_shader_parameter("flip", 1.0 if rng.randf() < 0.5 else 0.0)
+			q.material_override = m
+		elif face.begins_with("brood"):
+			var m: StandardMaterial3D = (q.material_override as StandardMaterial3D).duplicate()
+			if rng.randf() < 0.5:
+				m.uv1_scale = Vector3(-1, 1, 1)
+				m.uv1_offset = Vector3(1, 0, 0)
+			q.material_override = m
+
+
 func _mat_key(face: String, h: float) -> String:
 	if h < DEEP_H and (face == "honey_capped" or face == "nectar"):
 		return "super_" + face
 	return face
+
+
+## Where a spot on the held frame's comb is on screen (viewport pixels).
+## `uv` is 0..1 across the photo, (0, 0) top left.
+func face_point(uv: Vector2) -> Vector2:
+	if inspected < 0:
+		return Vector2(-1, -1)
+	var n: Node3D = frames[inspected]["node"]
+	var q: MeshInstance3D = n.get_node("face_pos")
+	var sz: Vector2 = (q.mesh as QuadMesh).size
+	var local := Vector3((uv.x - 0.5) * sz.x, (0.5 - uv.y) * sz.y, 0.0)
+	return cam.unproject_position(q.global_transform * local)
+
+
+## The queen's spot on screen, if she's on the held frame.
+func queen_point() -> Vector2:
+	for c in crawlers:
+		if c["queen"] and is_instance_valid(c["sprite"]):
+			return cam.unproject_position((c["sprite"] as Sprite3D).global_position)
+	return Vector2(-1, -1)

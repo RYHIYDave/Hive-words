@@ -11,6 +11,8 @@ signal frame_tapped(box: int, frame: int)
 signal frame_action(box: int, frame: int, kind: String)
 signal add_box(type: String)
 signal closed
+## The "find the queen" walkthrough finished (first hive visit).
+signal quest_done
 
 const D := preload("res://scripts/game_data.gd")
 const Hive3DScript := preload("res://scripts/hive3d.gd")
@@ -21,6 +23,9 @@ const BEE_ICON := preload("res://art/bees/worker.png")
 const TAB_BROOD := preload("res://art/hive3d/frame_brood.png")
 const TAB_HONEY := preload("res://art/hive3d/frame_honey_capped.png")
 const TAB_SUPER := preload("res://art/hive3d/super_honey_capped.png")
+const TAB_COMB := preload("res://art/hive3d/comb.png")
+var fills := {}        # this hive's honey per frame, refreshed each draw
+var tab_key := Vector2i(-1, -1)
 
 const PANEL := Rect2(20, 92, 680, 1074)
 const VIEW := Rect2(30, 236, 660, 500)
@@ -45,6 +50,22 @@ var viewport: SubViewport
 var model: Node3D
 var held := Vector2i(-1, -1)
 var pulled_once := false
+# "Find the queen" (David): pull a brood frame, see brood, pollen, nectar and
+# capped honey light up one at a time, then find the frame with the queen.
+var bees_info := {}
+var picks: Array = []          # split: frames chosen to go with the queen cell
+var need := {"brood": 0, "honey": 0}
+var qcell_at := Vector2i(-1, -1)
+var quest := ""               # "", "pull_brood", "parts", "find_queen", "queen"
+var quest_tab := Vector2i(-1, -1)
+var quest_part := 0
+var overlay: Control   # sits above the 3D view, for the walkthrough rings
+const PARTS := [
+	["Brood: baby bees", Vector2(0.5, 0.66), 80.0],
+	["Pollen: bee bread", Vector2(0.6, 0.1), 40.0],
+	["Nectar: not honey yet", Vector2(0.14, 0.3), 40.0],
+	["Capped honey", Vector2(0.92, 0.07), 38.0],
+]
 
 
 func _ready() -> void:
@@ -77,9 +98,15 @@ func _ready() -> void:
 	back_button.text = "Put it back"
 	done_button = _button(Vector2(170, by + 86), Vector2(380, 66), func(): closed.emit())
 	done_button.text = "Close the hive"
-	action_button = _button(Vector2(170, by + 86), Vector2(380, 66), func(): frame_action.emit(held.x, held.y, action))
+	action_button = _button(Vector2(170, by + 86), Vector2(380, 66), _on_action)
 	action_button.icon_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	action_button.add_theme_constant_override("icon_max_width", 28)
+	overlay = Control.new()
+	overlay.position = Vector2.ZERO
+	overlay.size = size
+	overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(overlay)
+	overlay.draw.connect(_draw_quest)
 	_show_hold_buttons(false)
 	visible = false
 
@@ -110,12 +137,29 @@ func _button(pos: Vector2, sz: Vector2, cb: Callable) -> Button:
 ## `bees` gives the colony's numbers: workers, soldiers, nurses, drones.
 func open(h: Node2D, name: String, bees: Dictionary = {}) -> void:
 	hive = h
+	bees_info = bees
 	title = name
 	note.text = ""
 	held = Vector2i(-1, -1)
+	quest = ""
+	quest_tab = Vector2i(-1, -1)
+	picks = []
+	qcell_at = Vector2i(-1, -1)
 	visible = true
 	_show_hold_buttons(false)
 	model.build(h, bees)
+	refresh()
+
+
+## Rebuilds the 3D hive after a box was added while it's open.
+func rebuild() -> void:
+	if hive == null:
+		return
+	model.build(hive, bees_info)
+	held = Vector2i(-1, -1)
+	action = ""
+	note.text = ""
+	_show_hold_buttons(false)
 	refresh()
 
 
@@ -127,7 +171,15 @@ func refresh() -> void:
 	if hive == null:
 		return
 	# One hint until the player has pulled a frame; no stats (David: too much text).
-	hint.text = "" if pulled_once else "Slide along the tabs to pull a frame."
+	if quest != "":
+		_quest_hint()
+	else:
+		if not pulled_once:
+			hint.text = "Slide along the tabs to pull a frame."
+		elif held.x >= 0 and not turned_once:
+			hint.text = "Drag it to see the other side"
+		else:
+			hint.text = ""
 	deep_button.text = "Buy a deep in the shop" if hive.can_add("deep") else "Deeps full"
 	deep_button.disabled = not hive.can_add("deep")
 	super_button.text = "Buy a super in the shop" if hive.can_add("super") else "Supers full"
@@ -170,7 +222,8 @@ func _show_hold_buttons(on: bool) -> void:
 	var can_switch := false
 	if on and held.x >= 0:
 		can_switch = hive.boxes[held.x]["type"] == "deep" and not hive.boxes[held.x]["frames"][held.y].has("qcell")
-	use_button.visible = on and can_switch
+	can_switch = false   # the bees decide what goes in a frame (David 12:24)
+	use_button.visible = false
 	back_button.position.x = 370.0 if can_switch else (720.0 - back_button.size.x) / 2.0
 	back_button.visible = on
 	action_button.visible = on and action != ""
@@ -182,8 +235,9 @@ func _show_hold_buttons(on: bool) -> void:
 func _on_picked(bi: int, fi: int) -> void:
 	held = Vector2i(bi, fi)
 	pulled_once = true
+	_quest_picked(bi, fi)
 	_show_hold_buttons(true)
-	note.text = _describe(bi, fi)
+	note.text = _describe(bi, fi) if quest == "" else ""
 	refresh()
 
 
@@ -191,6 +245,8 @@ func _on_returned() -> void:
 	held = Vector2i(-1, -1)
 	action = ""
 	_show_hold_buttons(false)
+	if quest == "split_pick":
+		_pick_buttons()
 	note.text = ""
 	refresh()
 
@@ -227,6 +283,10 @@ func frame_changed() -> void:
 
 var scrub := Vector2i(-1, -1)   # tab under the finger while sliding
 var pressing := false
+var turned_once := false
+var turning := false            # dragging the held frame around
+var turn_from := Vector2.ZERO
+var turn_last := Vector2.ZERO
 var clock := 0.0
 
 
@@ -250,6 +310,22 @@ func _tab_at(pos: Vector2) -> Vector2i:
 
 
 func _gui_input(ev: InputEvent) -> void:
+	if ev is InputEventMouseMotion and turning:
+		model.spin_by((ev.position.x - turn_last.x) * 0.012)
+		turn_last = ev.position
+		accept_event()
+		return
+	if turning and ev is InputEventMouseButton and ev.button_index == MOUSE_BUTTON_LEFT and not ev.pressed:
+		turning = false
+		accept_event()
+		if ev.position.distance_to(turn_from) < 14.0:
+			model.tap(ev.position - VIEW.position)   # a plain tap puts it back
+		else:
+			model.settle()
+			if not turned_once:
+				turned_once = true
+				refresh()
+		return
 	if ev is InputEventMouseMotion and pressing:
 		var t := _tab_at(ev.position)
 		if t != scrub and t.x >= 0:
@@ -267,7 +343,13 @@ func _gui_input(ev: InputEvent) -> void:
 			pressing = true
 			scrub = t
 			model.hover(t.x, t.y)
-		elif VIEW.has_point(pos):
+		elif _quest_tap():
+			pass
+		elif VIEW.has_point(pos) and quest != "split_pick" and model.inspected >= 0 and not model.busy:
+			turning = true
+			turn_from = pos
+			turn_last = pos
+		elif VIEW.has_point(pos) and quest != "split_pick":
 			model.tap(pos - VIEW.position)
 	elif pressing:
 		pressing = false
@@ -277,7 +359,10 @@ func _gui_input(ev: InputEvent) -> void:
 		model.hover(-1, -1)
 		scrub = Vector2i(-1, -1)
 		if t.x >= 0:
-			model.pick(t.x, t.y)
+			if quest == "split_pick":
+				_toggle_pick(t)
+			else:
+				model.pick(t.x, t.y)
 
 
 func _draw() -> void:
@@ -293,9 +378,11 @@ func _draw() -> void:
 	draw_string(font, Vector2(PANEL.position.x, PANEL.position.y + 50), title,
 		HORIZONTAL_ALIGNMENT_CENTER, PANEL.size.x, 34, INK)
 	_draw_tabs()
+	overlay.queue_redraw()
 
 
 func _draw_tabs() -> void:
+	fills = hive.frame_fills()
 	var nb: int = hive.boxes.size()
 	var row_h := TABS.size.y / nb
 	var pulse := 0.5 + 0.5 * sin(clock * 6.0)
@@ -312,8 +399,18 @@ func _draw_tabs() -> void:
 				a = ""
 			if a != "" or f.has("qcell"):
 				draw_rect(r.grow(3), Color(1, 0.85, 0.2, 0.35 + 0.5 * pulse), false, 4.0)
+			tab_key = Vector2i(bi, fi)
 			_draw_tab_face(r, f, hive.boxes[bi]["type"] == "deep", a == "" and not f.has("qcell"))
 			var here := Vector2i(bi, fi)
+			if here == quest_tab and quest in ["pull_brood", "find_queen", "split"] and here != held:
+				draw_rect(r.grow(5), Color(1, 0.45, 0.0, 0.5 + 0.5 * pulse), false, 6.0)
+			if quest == "split_pick":
+				if picks.has(here):
+					draw_rect(r.grow(5), Color(0.25, 0.75, 0.2), false, 6.0)
+				elif here == qcell_at:
+					draw_rect(r.grow(5), Color(0.25, 0.75, 0.2, 0.7), false, 4.0)
+				elif _pickable(bi, fi) and _picked_count(f["use"]) < need[f["use"]]:
+					draw_rect(r.grow(5), Color(1, 0.45, 0.0, 0.4 + 0.5 * pulse), false, 5.0)
 			if here == scrub or here == held:
 				draw_rect(r.grow(2), INK, false, 3.0)
 			var c := r.get_center()
@@ -349,7 +446,15 @@ func _draw_tab_face(r: Rect2, f: Dictionary, deep: bool, show_icon: bool) -> voi
 	var aspect := r.size.x / r.size.y
 	var src_h := ts.y * 0.55
 	var src := Rect2(ts.x / 2 - src_h * aspect / 2, ts.y / 2 - src_h / 2, src_h * aspect, src_h)
-	draw_texture_rect_region(tex, r, src)
+	if brood:
+		draw_texture_rect_region(tex, r, src)
+	else:
+		# Empty comb, filled from the top as far as this frame's honey goes.
+		var fill: float = fills.get(tab_key, 0.0)
+		draw_texture_rect_region(TAB_COMB, r, Rect2(0, 0, 256, 256 / aspect))
+		if fill > 0.0:
+			var fr := Rect2(r.position, Vector2(r.size.x, r.size.y * fill))
+			draw_texture_rect_region(tex, fr, Rect2(src.position, Vector2(src.size.x, src.size.y * fill)))
 	draw_rect(r, Color(0.45, 0.28, 0.08), false, 2.0)
 	if not show_icon:
 		return
@@ -360,3 +465,186 @@ func _draw_tab_face(r: Rect2, f: Dictionary, deep: bool, show_icon: bool) -> voi
 	var c := r.get_center()
 	draw_circle(c, s * 0.62, Color(1, 0.98, 0.9, 0.85))
 	draw_texture_rect(icon, Rect2(c - Vector2(w, s) / 2, Vector2(w, s)), false)
+
+
+func start_quest() -> void:
+	if model.queen_frame.x < 0:
+		return
+	# Any brood frame but the queen's, so finding her is its own step.
+	quest_tab = model.queen_frame
+	for bi in hive.boxes.size():
+		for fi in hive.boxes[bi]["frames"].size():
+			var f: Dictionary = hive.boxes[bi]["frames"][fi]
+			if f["drawn"] and f["use"] == "brood" and Vector2i(bi, fi) != model.queen_frame:
+				quest_tab = Vector2i(bi, fi)
+	quest = "pull_brood"
+	quest_part = 0
+	_quest_hint()
+
+
+func _on_action() -> void:
+	if quest == "split_pick":
+		frame_action.emit(qcell_at.x, qcell_at.y, "split_go")
+		return
+	if action == "split":
+		_start_pick()
+		return
+	frame_action.emit(held.x, held.y, action)
+
+
+## After "Split with this queen": she goes back in for a moment while you
+## choose a few frames of brood and honey to send along (David 12:22).
+func _start_pick() -> void:
+	qcell_at = held
+	picks = []
+	var have := {"brood": 0, "honey": 0}
+	for bi in hive.boxes.size():
+		for fi in hive.boxes[bi]["frames"].size():
+			if _pickable(bi, fi):
+				have[hive.boxes[bi]["frames"][fi]["use"]] += 1
+	need = {"brood": mini(D.SPLIT_BROOD_FRAMES - 1, have["brood"]), "honey": mini(D.SPLIT_HONEY_FRAMES, have["honey"])}
+	quest = "split_pick"
+	quest_tab = Vector2i(-1, -1)
+	model.put_back()
+	_quest_hint()
+	_pick_buttons()
+
+
+func _pickable(bi: int, fi: int) -> bool:
+	var f: Dictionary = hive.boxes[bi]["frames"][fi]
+	if not f["drawn"] or f.has("qcell") or Vector2i(bi, fi) == qcell_at:
+		return false
+	return f["use"] == "honey" or hive.boxes[bi]["type"] == "deep"
+
+
+func _picked_count(use: String) -> int:
+	var n := 0
+	for p in picks:
+		if hive.boxes[p.x]["frames"][p.y]["use"] == use:
+			n += 1
+	return n
+
+
+func _toggle_pick(t: Vector2i) -> void:
+	if not _pickable(t.x, t.y):
+		return
+	if picks.has(t):
+		picks.erase(t)
+	else:
+		var use: String = hive.boxes[t.x]["frames"][t.y]["use"]
+		if _picked_count(use) >= need[use]:
+			return
+		picks.append(t)
+	_quest_hint()
+	_pick_buttons()
+	queue_redraw()
+
+
+func _pick_buttons() -> void:
+	var ok: bool = _picked_count("brood") >= int(need["brood"]) and _picked_count("honey") >= int(need["honey"])
+	action_button.text = "Move them to a new stand"
+	action_button.icon = null
+	action_button.visible = ok
+	done_button.visible = not ok
+	back_button.visible = false
+	use_button.visible = false
+
+
+## Split walkthrough: the capped queen cell's frame glows until you pull it.
+func start_split_quest() -> void:
+	for bi in hive.boxes.size():
+		for fi in hive.boxes[bi]["frames"].size():
+			if hive.boxes[bi]["frames"][fi].get("qcell", "") == "capped":
+				quest = "split"
+				quest_tab = Vector2i(bi, fi)
+				_quest_hint()
+				return
+
+
+func _quest_hint() -> void:
+	match quest:
+		"split": hint.text = "Take her to a new stand" if held == quest_tab else "Pull the queen cell frame"
+		"split_pick":
+			var b: int = need["brood"] - _picked_count("brood")
+			var hn: int = need["honey"] - _picked_count("honey")
+			var parts: Array = []
+			if b > 0:
+				parts.append("%d brood" % b)
+			if hn > 0:
+				parts.append("%d honey" % hn)
+			hint.text = "Send %s with her" % " + ".join(parts) if parts else "Ready to move"
+		"pull_brood": hint.text = "Pull the glowing frame"
+		"parts": hint.text = "Tap to see more"
+		"find_queen": hint.text = "Find the queen"
+		"queen": hint.text = "The queen! She lays up to 2,000 eggs a day."
+		_: hint.text = ""
+
+
+## Moves the walkthrough on when a frame comes out.
+func _quest_picked(bi: int, fi: int) -> void:
+	var here := Vector2i(bi, fi)
+	if quest == "pull_brood" and here == quest_tab:
+		quest = "queen" if here == model.queen_frame else "parts"
+		quest_part = 0
+	elif quest == "find_queen" and here == model.queen_frame:
+		quest = "queen"
+		get_tree().create_timer(5.0).timeout.connect(_finish_quest)
+	elif quest == "queen" and here == model.queen_frame:
+		pass
+	_quest_hint()
+
+
+func _quest_tap() -> bool:
+	if quest != "parts":
+		return false
+	quest_part += 1
+	if quest_part >= PARTS.size():
+		quest = "find_queen"
+		quest_tab = model.queen_frame
+	_quest_hint()
+	return true
+
+
+func _finish_quest() -> void:
+	if quest == "":
+		return
+	quest = ""
+	quest_tab = Vector2i(-1, -1)
+	_quest_hint()
+	quest_done.emit()
+
+
+func _draw_quest() -> void:
+	if quest == "" or hive == null or model.facing_back() or model.spin != roundf(model.spin / PI) * PI:
+		return
+	var o := overlay
+	var pulse := 0.5 + 0.5 * sin(clock * 6.0)
+	var spot := Vector2(-1, -1)
+	var label := ""
+	var rad := 50.0
+	if quest == "parts" and held.x >= 0:
+		var part: Array = PARTS[quest_part]
+		spot = model.face_point(part[1])
+		label = part[0]
+		rad = part[2]
+	elif quest == "queen":
+		spot = model.queen_point()
+		label = "Queen"
+		rad = 40.0
+	if spot.x < 0:
+		return
+	var c := VIEW.position + spot
+	o.draw_arc(c, rad + 6.0 * pulse, 0, TAU, 48, Color(1, 0.45, 0.0, 0.9), 7.0, true)
+	o.draw_arc(c, rad + 6.0 * pulse, 0, TAU, 48, Color(1, 1, 0.7, 0.6), 2.0, true)
+	# A wax chip with the name, above the ring (below it near the top).
+	var fs := 28
+	var w := font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + 30
+	var y := c.y - rad - 56 if c.y - rad - 56 > VIEW.position.y else c.y + rad + 10
+	var r := Rect2(clampf(c.x - w / 2, VIEW.position.x, VIEW.end.x - w), y, w, 46)
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.98, 0.72, 0.15)
+	sb.border_color = Color(0.55, 0.3, 0.05)
+	sb.set_border_width_all(3)
+	sb.set_corner_radius_all(12)
+	o.draw_style_box(sb, r)
+	o.draw_string(font, r.position + Vector2(15, 33), label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, INK)

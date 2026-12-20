@@ -64,7 +64,7 @@ func _tick() -> void:
 	if main.phase == "build":
 		var st := []
 		for h in main.field.alive_hives():
-			st.append("[h%d f%d/%d honey %d/%d struct %d w%d s%d]" % [h.slot_index, h.drawn_frames(), h.total_frames(), h.honey, h.cap(), h.structure, main.field.bees_of(h, "worker"), main.field.bees_of(h, "soldier")])
+			st.append("[h%d f%d/%d honey %d/%d bees %d w%d s%d]" % [h.slot_index, h.drawn_frames(), h.total_frames(), h.honey, h.cap(), h.population(), main.field.bees_of(h, "worker"), main.field.bees_of(h, "soldier")])
 		print("before wave %d: %s" % [main.wave_index + 1, " ".join(st)])
 		_manage_hives()
 		_spell(int(OS.get_environment("SMOKE_WORDS")) if OS.get_environment("SMOKE_WORDS") != "" else 12)
