@@ -83,7 +83,7 @@ func _ready() -> void:
 	viewport = SubViewport.new()
 	viewport.size = Vector2i(VIEW.size)
 	viewport.transparent_bg = true
-	viewport.msaa_3d = Viewport.MSAA_2X
+	viewport.msaa_3d = Viewport.MSAA_DISABLED   # MSAA buffers cost iPhones memory (crash reports, Dec 20)
 	viewport.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
 	box.add_child(viewport)
 	model = Hive3DScript.new()

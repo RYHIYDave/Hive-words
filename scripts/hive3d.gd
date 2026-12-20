@@ -402,7 +402,7 @@ func hover(bi: int, fi: int) -> void:
 		var tr: Transform3D = fr["home"]
 		if k == i:
 			tr.origin.y += fr["h"] * 0.35
-		create_tween().tween_property(fr["node"], "transform", tr, 0.12)
+		(fr["node"] as Node3D).create_tween().tween_property(fr["node"], "transform", tr, 0.12)
 	hovered = i
 
 
@@ -438,7 +438,7 @@ func pull_out(i: int) -> void:
 	show_tr = show
 	spin = 0.0
 	_populate(n, fr)
-	var t := create_tween()
+	var t := n.create_tween()   # dies with the frame if the hive is rebuilt mid-move
 	t.tween_property(n, "transform", up, 0.35).set_trans(Tween.TRANS_SINE)
 	t.tween_callback(func(): _show_others(n, false))
 	t.tween_property(n, "transform", show, 0.45).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
@@ -460,7 +460,7 @@ func settle() -> void:
 	if inspected < 0 or busy:
 		return
 	var target := roundf(spin / PI) * PI
-	create_tween().tween_method(_apply_spin, spin, target, 0.2).set_trans(Tween.TRANS_SINE)
+	frames[inspected]["node"].create_tween().tween_method(_apply_spin, spin, target, 0.2).set_trans(Tween.TRANS_SINE)
 	spin = target
 
 
@@ -486,7 +486,7 @@ func put_back() -> void:
 	var up: Transform3D = fr["home"]
 	up.origin.y += fr["h"] * 1.15
 	inspected = -1
-	var t := create_tween()
+	var t := n.create_tween()   # dies with the frame if the hive is rebuilt mid-move
 	t.tween_property(n, "transform", up, 0.4).set_trans(Tween.TRANS_SINE)
 	t.tween_callback(func(): _show_others(n, true))
 	t.tween_property(n, "transform", fr["home"], 0.3).set_trans(Tween.TRANS_SINE)
