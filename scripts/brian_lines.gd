@@ -6,6 +6,7 @@ extends RefCounted
 
 # Brian hands over your first hive (David): he sets it down as he talks.
 const INTRO := [
+	["Heard you wanted to get into beekeepin'.", "skeptical"],
 	["Name's [b]Brian[/b]. Here. Your first hive.", "proud"],
 	["Took me all spring to raise these girls. Keepin' bees alive is hard work. Don't make me regret it.", "stern"],
 ]

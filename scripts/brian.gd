@@ -4,6 +4,7 @@ extends Control
 ## a speech bubble with his portrait. Never pauses the game: tap to move on.
 
 signal finished
+signal line_shown(text: String)
 
 const PORTRAIT := 138.0
 
@@ -139,6 +140,7 @@ func _next() -> void:
 	showing = true
 	visible = not hold
 	hint.text = "tap to continue" if queue.size() > 0 else "tap to close"
+	line_shown.emit(label.text)
 
 
 func _gui_input(ev: InputEvent) -> void:

@@ -538,7 +538,7 @@ func _greet() -> void:
 		var lines: Array = []
 		if not tips_seen.has("intro"):
 			tips_seen["intro"] = true
-			lines = L.INTRO.slice(0, 2)
+			lines = L.INTRO.slice(0, 3)
 			_hand_over_hive()
 		_tutorial("spell", lines)
 		return
@@ -553,7 +553,21 @@ func _hand_over_hive() -> void:
 		return
 	var h: Node2D = field.hives[0]
 	var home: Vector2 = h.position
+	# The yard starts empty; the hive drops in when Brian says "Here" (David 12:34).
 	h.position = home - Vector2(0, 420)
+	h.visible = false
+	var dropped := [false]
+	var drop := func(_t := ""):
+		if dropped[0] or (_t != "" and not "first hive" in _t):
+			return
+		dropped[0] = true
+		h.visible = true
+		_drop_hive(h, home)
+	brian.line_shown.connect(drop)
+	brian.finished.connect(drop.bind(""), CONNECT_ONE_SHOT)
+
+
+func _drop_hive(h: Node2D, home: Vector2) -> void:
 	var t := create_tween()
 	t.tween_interval(0.4)
 	t.tween_property(h, "position", home, 0.9).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
