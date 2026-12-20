@@ -159,7 +159,6 @@ func _move_held(to: int) -> void:
 	hive.move_frame(bi, held.y, to)
 	moved_once = true
 	rebuild()
-	flash("Moved.")
 	frame_moved.emit()
 
 
@@ -188,10 +187,8 @@ func refresh() -> void:
 	else:
 		if not pulled_once:
 			hint.text = "Slide along the tabs to pull a frame."
-		elif held.x >= 0 and not turned_once:
-			hint.text = "Drag the frame to see the other side"
-		elif held.x >= 0 and not moved_once:
-			hint.text = "Drag a tab to move the frame"
+		elif held.x >= 0:
+			hint.text = ""   # arrows show turning and moving (David 15:00: no clutter)
 		else:
 			hint.text = ""
 	deep_button.text = "Buy a deep in the shop" if hive.can_add("deep") else "Deeps full"
@@ -662,12 +659,6 @@ func _draw_turn_hint() -> void:
 		var tip := c + Vector2(0, -150) + Vector2(cos(tip_ang), sin(tip_ang)) * 250.0
 		var dir: Vector2 = Vector2(-sin(tip_ang), cos(tip_ang)) * -sd
 		o.draw_colored_polygon(PackedVector2Array([tip + dir * 26.0, tip + dir.orthogonal() * 16.0, tip - dir.orthogonal() * 16.0]), col)
-	var label := "Drag to turn the frame"
-	var fs := 30
-	var w := font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + 36
-	var r := Rect2(c.x - w / 2, c.y + 150, w, 52)
-	o.draw_rect(r, Color(0.35, 0.2, 0.05, 0.85 * a))
-	o.draw_string(font, r.position + Vector2(18, 37), label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(1, 0.95, 0.8, a))
 
 
 func _draw_quest() -> void:

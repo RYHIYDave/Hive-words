@@ -669,7 +669,6 @@ func _restore_run() -> bool:
 	_pick_goals()
 	_refresh_word()
 	_refresh()
-	alert("Welcome back. Day %d" % (wave_index + 1), "info", 3.0)
 	return true
 
 
@@ -953,7 +952,7 @@ func _start_dawn() -> void:
 		for h in field.alive_hives():
 			if h.beetle_frames().is_empty() and randf() < D.BEETLE_CHANCE and h.add_beetles():
 				_unlock("beetle")
-				alert("Hive beetles in Hive %d!" % (h.slot_index + 1), "danger", 4.0)
+				alert("Beetles in Hive %d!" % (h.slot_index + 1), "danger", 4.0)
 				if tip("beetles", [L.BEETLES]):
 					_point_hive(h)
 	tip("dawn_timer", [L.DAWN_TIMER])
@@ -1036,7 +1035,6 @@ func _start_wave() -> void:
 	var wave: Dictionary = D.WAVES[wave_index]
 	field.start_wave(wave, wave_index)
 	# No preview of the day's critters (David): you find out when they show up.
-	toast("The sun's up. Bees are flying!", 1.8)
 	_refresh()
 
 
@@ -1303,14 +1301,14 @@ func _build(kind: String, w: String) -> String:
 		return w
 	var label := "%s (%d): " % [w, w.length()]
 	sfx.play(kind)
-	tip("kind_" + kind, [L.FIRST_KIND[kind]])
-	var first: bool = not tips_seen.has("learn_" + kind)   # also during the walkthrough
+	# First time: Brian says what this length makes, also during the
+	# walkthrough; the screen only rings the result (David 15:00: no clutter).
+	var first: bool = not tips_seen.has("learn_" + kind)
 	if first:
 		tips_seen["learn_" + kind] = true
+		tips_seen["kind_" + kind] = true
 		_save_tips()
-	if first and LEARN.has(kind):
-		# First time: a banner saying what this length makes (David 14:44).
-		alert(LEARN[kind], "info", 4.5)
+		brian.say([L.FIRST_KIND[kind]])
 	match kind:
 		"comb":
 			var at: Array = h.draw_next_frame()
@@ -1319,7 +1317,7 @@ func _build(kind: String, w: String) -> String:
 				tip("frames_full", [L.FRAMES_FULL])
 				return label + "every frame is drawn, honey refunded. Buy a box in the shop."
 			if first:
-				_spotlight(h, "More comb inside")
+				_spotlight(h)
 			_card_pop("comb", at)
 			return ""
 		"worker":
@@ -1327,7 +1325,7 @@ func _build(kind: String, w: String) -> String:
 				return _overflow(h, paid)
 			var fb: Node2D = field.spawn_bee(h, "worker")
 			if first:
-				_spotlight(fb, "Off to the flowers")
+				_spotlight(fb)
 			_card_pop("worker")
 			return ""
 		"young":
@@ -1340,7 +1338,7 @@ func _build(kind: String, w: String) -> String:
 				return _overflow(h, paid)
 			h.young += 1
 			if first:
-				_spotlight(h, "New bee inside")
+				_spotlight(h)
 			_card_pop("young")
 			return ""
 		"soldier":
@@ -1349,7 +1347,7 @@ func _build(kind: String, w: String) -> String:
 			h.soldier_target += 1
 			var gb: Node2D = field.spawn_bee(h, "soldier")
 			if first:
-				_spotlight(gb, "Guarding the door")
+				_spotlight(gb)
 			_card_pop("soldier")
 			return ""
 		"nurse":
@@ -1361,22 +1359,18 @@ func _build(kind: String, w: String) -> String:
 			return ""
 		"flower":
 			pending_flowers += 1
-			toast("Tap the meadow to plant your flower.", 2.5)
 			return label + "a flower to plant! Tap an open spot in the meadow."
 		"propolis":
 			h.sealed = true
 			_unlock("propolis")
-			field.float_text(h.position + Vector2(0, -80), "Sealed with propolis!", Color(0.95, 0.7, 0.35), 24)
 			return ""
 		"alarm":
 			h.alarm = maxi(h.alarm, int(D.ALARM_STINGS.get(w.length(), 4)))
 			_unlock("alarm")
-			field.float_text(h.position + Vector2(0, -80), "Alarm call ready!", Color(1, 0.85, 0.3), 24)
 			return ""
 		"heatball":
 			h.heatballs += 1
 			_unlock("heatball")
-			field.float_text(h.position + Vector2(0, -80), "Heat ball ready!", Color(1, 0.55, 0.2), 24)
 			return ""
 		"queen":
 			# Royal jelly: the bees start raising a queen in a cell on a brood frame.
@@ -1384,10 +1378,8 @@ func _build(kind: String, w: String) -> String:
 			_unlock("swarm")
 			var at: Array = h.start_queen_cell()
 			if at.is_empty():
-				toast("Pangram! But there's no brood frame to raise a queen on.", 3.0)
+				brian.say([L.NO_QCELL])
 				return label + "pangram! No brood frame for a queen cell yet."
-			field.float_text(h.position + Vector2(0, -80), "PANGRAM! Royal jelly!", Color(1, 0.95, 0.4), 30)
-			alert("Royal jelly! A queen cell", "info", 4.0)
 			tip("qcell_start", [L.QCELL_START])
 			_card_pop("comb", at)
 			return ""
@@ -1406,7 +1398,6 @@ func _grow_young() -> void:
 		h.young = 0
 	if grown > 0:
 		tip("kind_soldier", [L.FIRST_KIND["soldier"]])
-		toast("%d nurse bee%s grew up overnight and took guard duty." % [grown, "" if grown == 1 else "s"], 3.0)
 
 
 func _toggle_goals() -> void:
@@ -1421,7 +1412,7 @@ func _age_queen_cells() -> void:
 	for h in field.alive_hives():
 		match h.age_queen_cells():
 			"capped":
-				alert("Queen cell capped in Hive %d! Split the hive today." % (h.slot_index + 1), "info", 4.5)
+				alert("Queen cell capped in Hive %d!" % (h.slot_index + 1), "info", 4.5)
 				tip("qcell_capped", [L.QCELL_CAPPED])
 				_point_hive(h)
 			"swarm":
@@ -1434,7 +1425,7 @@ func _age_queen_cells() -> void:
 						b.queue_free()
 						field.bees.erase(b)
 						gone += 1
-				alert("Hive %d swarmed! %d foragers flew off." % [h.slot_index + 1, gone], "danger", 4.5)
+				alert("Hive %d swarmed!" % (h.slot_index + 1), "danger", 4.5)
 				brian.say([L.SWARMED], true)
 
 
@@ -1444,27 +1435,12 @@ func _card_pop(kind: String, at: Array = []) -> void:
 	card_time = maxf(card_time, 1.6)
 
 
-## What each word length makes, said once in a banner the first time.
-const LEARN := {
-	"young": "3 letters: a new bee. Nurse today, guard tomorrow",
-	"worker": "4 letters: a forager. She brings back nectar",
-	"soldier": "5 letters: a guard. She stings critters",
-	"comb": "6 letters: new comb. Room for honey and brood",
-	"flower": "7 letters: a flower. Tap the meadow to plant the flower",
-	"propolis": "8 letters: propolis. No thieves today",
-	"alarm": "9-10 letters: alarm call. Stings the next critter",
-	"heatball": "11+ letters: heat ball. Cooks the next critter",
-	"queen": "Every letter: royal jelly. A queen cell starts",
-}
-
-
 ## A ring that follows what a word made, with a short tag.
-func _spotlight(target: Node2D, text: String) -> void:
+func _spotlight(target: Node2D) -> void:
 	if target == null:
 		return
 	var s: Node2D = SpotlightScript.new()
 	s.target = target
-	s.text = text
 	field.fx_layer.add_child(s)
 
 
@@ -1475,7 +1451,7 @@ func _overflow(h: Node2D, paid: float) -> String:
 	h.add_honey(paid + D.OVERFLOW_NECTAR)
 	field.float_text(h.position + Vector2(0, -80), "+%s nectar" % _num(paid + D.OVERFLOW_NECTAR), Color(1, 0.85, 0.3), 24)
 	_fly_to_hive("worker", h)
-	alert("Hive's crowded. Give them room", "info", 3.5)
+	alert("Hive %d is crowded!" % (h.slot_index + 1), "info", 3.5)
 	return ""
 
 
@@ -1492,7 +1468,6 @@ func _try_mate() -> String:
 	queens -= 1
 	field.swarm_ready = true
 	tip("swarm", [L.SWARM_READY])
-	toast("New queen! Tap a glowing stand to split the hive.", 3.0)
 	return "New queen. Tap a glowing stand to split the selected hive."
 
 
@@ -1561,8 +1536,8 @@ func _place_swarm(slot: int) -> void:
 	field.swarm_ready = false
 	field.select_hive(h)
 	sfx.play("queen")
-	alert("New hive!", "info", 3.5)
-	toast(mate_msg, 3.0)
+	if mate_msg != "":
+		brian.say([[mate_msg, "warm"]])
 	if from_parent:
 		# Show the frames going over, one by one.
 		var kinds: Array = ["queen"]
@@ -1592,7 +1567,6 @@ func _place_nuc(slot: int) -> void:
 		field.spawn_bee(h, "worker")
 	field.select_hive(h)
 	sfx.play("queen")
-	alert("New hive!", "info", 3.5)
 	tip("nuc", [L.NUC_PLACED])
 	_refresh()
 
@@ -1604,17 +1578,17 @@ func _mating_flight(h: Node2D) -> String:
 	if mailed_queens > 0:
 		mailed_queens -= 1
 		h.laying = 1.0
-		return "Your mail-order queen is already mated."
+		return ""
 	var used: int = mini(drones, D.DRONES_FOR_MATING)
 	drones -= used
 	var q := float(used) / D.DRONES_FOR_MATING
 	h.laying = lerpf(D.POOR_MATING_LAYING, 1.0, q)
 	if used == 0:
 		tip("no_drones", [L.NO_DRONES])
-		return "No drones to mate with: she lays slowly."
+		return ""
 	if used < D.DRONES_FOR_MATING:
-		return "She mated with %d drone%s: laying at %d%%." % [used, "" if used == 1 else "s", int(round(h.laying * 100))]
-	return "She mated with %d drones: laying at full speed." % used
+		return "Only %d drone%s found her. She'll lay slow." % [used, "" if used == 1 else "s"]
+	return "She found her drones. She'll lay plenty."
 
 
 ## Test hook for screenshots: "?boxes" in the page address starts the run
@@ -1660,7 +1634,7 @@ func _open_hive() -> void:
 	if h == null:
 		return
 	if not _calm():
-		toast("Never open a hive mid-attack. Wait till the critters are gone.", 2.0)
+		brian.say([L.NOT_MID_ATTACK])
 		return
 	hive_view.open(h, "Hive %d" % (h.slot_index + 1), {
 		"workers": field.bees_of(h, "worker"), "soldiers": field.bees_of(h, "soldier"),
@@ -1690,7 +1664,6 @@ func _on_queen_found() -> void:
 		h.add_box("super")
 		hive_view.rebuild()
 		sfx.play("queen")
-	alert("Brian's gift: a honey super!", "info", 4.0)
 	tips_seen["first_super"] = true
 	tip("gift_super", L.GIFT_SUPER)
 
@@ -1726,7 +1699,6 @@ func _on_frame_action(bi: int, fi: int, kind: String) -> void:
 			field.swarm_ready = true
 			_close_hive()
 			tip("swarm", [L.SWARM_READY])
-			alert("Tap a glowing stand", "info", 4.0)
 			return
 		"harvest":
 			var amount: float = minf(h.honey, D.HONEY_PER_HONEY_FRAME)
@@ -1736,7 +1708,7 @@ func _on_frame_action(bi: int, fi: int, kind: String) -> void:
 			sfx.play("comb")
 			_unlock("harvest")
 			tip("harvest", [L.HARVEST])
-			hive_view.flash("Harvested! +$%d" % got)
+			hive_view.flash("+$%d" % got)
 			field.float_text(h.position + Vector2(0, -80), "+$%d" % got, Color(0.6, 1, 0.5), 26)
 		"beetles":
 			if h.honey < D.BEETLE_COST:
@@ -1912,7 +1884,7 @@ func _mite_check() -> void:
 	if not _spend(D.MITE_CHECK_COST):
 		return
 	var n: int = field.clear_mites()
-	toast("Mite check! Bees groomed off mites from %d workers." % n, 2.5)
+	field.float_text(Vector2(W / 2, FIELD_Y + 80), "-%d mites" % n, Color(1, 0.85, 0.3), 24)
 	mite_button.visible = false
 
 
@@ -2014,14 +1986,13 @@ func _on_field_event(kind: String, data: Dictionary) -> void:
 			sfx.play("hit")
 			_unlock(data["kind"])
 			if data["boss"]:
-				toast("The bear lumbers off, stung and sticky.", 2.5)
+				alert("The bear ran off!", "info", 3.5)
 		"enemy_spawned":
 			if hive_view.visible or shop_view.visible:
 				if hive_view.visible:
 					_close_hive()
 				if shop_view.visible:
 					_close_shop()
-				toast("Trouble comin'! Closed up the hive.", 2.0)
 			if L.FIRST_ENEMY.has(data["kind"]):
 				tip("enemy_" + data["kind"], [L.FIRST_ENEMY[data["kind"]]], data["boss"])
 			if data["boss"]:
@@ -2029,7 +2000,7 @@ func _on_field_event(kind: String, data: Dictionary) -> void:
 		"enemy_escaped":
 			honey_stolen += data["loot"]
 		"honey_stolen":
-			alert("Thieves took honey from Hive %d!" % (data["hive"] + 1), "danger")
+			alert("Thieves in Hive %d!" % (data["hive"] + 1), "danger")
 			tip("first_steal", [L.FIRST_STEAL])
 			_goal_progress("nosteal", 0)
 		"alarm":
@@ -2040,9 +2011,9 @@ func _on_field_event(kind: String, data: Dictionary) -> void:
 			if tip("varroa", L.VARROA, true) and not field.alive_hives().is_empty():
 				_point_hive(field.alive_hives()[0])
 			_unlock("varroa")
-			alert("Varroa mites! Check a brood frame.", "danger", 4.0)
+			alert("Varroa mites!", "danger", 4.0)
 		"mites_blocked":
-			toast("The mite treatment worked: no varroa this wave.", 3.0)
+			pass
 		"nectar":
 			nectar_this_wave += data["amount"]
 		"foraged":
@@ -2294,7 +2265,7 @@ func _process(delta: float) -> void:
 		for h in field.alive_hives():
 			var bound: bool = h.honey_bound()
 			if bound and not bound_seen.get(h, false):
-				alert("Hive %d's frames are full! Harvest or add comb." % (h.slot_index + 1), "info", 4.0)
+				alert("Hive %d's frames are full!" % (h.slot_index + 1), "info", 4.0)
 				# First time a hive fills: the "find the queen" walkthrough
 				# (David), the player's first real look inside.
 				if tip("find_queen", [L.QUEEN_QUEST], true):

@@ -20,16 +20,16 @@ const RETURNING := [
 
 # First time each word length pays off.
 const FIRST_KIND := {
-	"comb": ["Fresh comb. More room.", "teaching"],
-	"worker": ["A forager. Watch her go.", "wink"],
-	"young": ["A new bee. Guards the door tomorrow.", "teaching"],
-	"soldier": ["A guard, straight to the door.", "stern"],
+	"young": ["Three letters, a new bee. Nurses today, guards the door tomorrow.", "teaching"],
+	"worker": ["Four letters, a forager. She brings home nectar.", "wink"],
+	"soldier": ["Five letters, a guard. She stings whatever comes near.", "stern"],
 	"nurse": ["A nurse bee.", "warm"],
-	"flower": ["Tap the meadow. Plant your flower.", "nostalgic"],
-	"propolis": ["Door's glued to a slit. No thieves today.", "proud"],
-	"alarm": ["Alarm's primed for the next critter.", "mischief"],
-	"heatball": ["Heat ball's ready! Watch.", "excited"],
-	"queen": ["Royal jelly! A queen's growin'.", "excited"],
+	"comb": ["Six letters, fresh comb. Room for honey and brood.", "teaching"],
+	"flower": ["Seven letters, a flower. Tap the meadow to plant your flower.", "nostalgic"],
+	"propolis": ["Eight letters, propolis. Door's glued to a slit. No thieves today.", "proud"],
+	"alarm": ["Nine or ten, an alarm call. The next critter gets stung.", "mischief"],
+	"heatball": ["Eleven or more, a heat ball. The next critter gets cooked.", "excited"],
+	"queen": ["Every letter! Royal jelly. A queen's growin'.", "excited"],
 }
 
 
@@ -128,3 +128,6 @@ const HIVE_ROOM := ["Full up. Tap the hive twice.", "pointing"]
 const STARVED := ["Some starved. Keep honey for 'em.", "sad"]
 
 const QUEEN_QUEST := ["Full up. Before we add room, let's find the queen. Tap the hive twice.", "pointing"]
+
+const NO_QCELL := ["Royal jelly, but no brood frame to raise a queen on.", "grumpy"]
+const NOT_MID_ATTACK := ["Not with critters about. Wait'll they're gone.", "alarmed"]
