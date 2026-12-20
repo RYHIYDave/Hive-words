@@ -1,14 +1,15 @@
 class_name Flower
 extends Node2D
 ## A real honey plant that workers forage. Nectar refills slowly during waves.
-## Kinds: dandelion, star_thistle (yellow star-thistle), goldenrod, clover.
+## Kinds: dandelion, star_thistle (yellow star-thistle), goldenrod, clover,
+## purple_deadnettle, apple_tree (a young tree in blossom).
 ## The node's origin is the flower head the bees visit; the plant's base sits
 ## a little below it.
 
 const IsoScript := preload("res://scripts/iso.gd")
 const MAX_NECTAR := 3.0
 const REGEN := 0.22
-const KINDS := ["dandelion", "goldenrod", "clover", "star_thistle"]
+const KINDS := ["dandelion", "goldenrod", "clover", "star_thistle", "purple_deadnettle", "apple_tree"]
 
 var nectar := MAX_NECTAR
 var kind := "dandelion"
@@ -47,12 +48,14 @@ func _dull(c: Color) -> Color:
 
 func _draw() -> void:
 	# Shadow follows the sun, like the hive's.
-	IsoScript.cast_shadow(self, Vector2(0, 20), 18, 40, 0.26)
+	IsoScript.cast_shadow(self, Vector2(0, 20), 28 if kind == "apple_tree" else 18, 80.0 if kind == "apple_tree" else 40.0, 0.26)
 	match kind:
 		"dandelion": _draw_dandelion()
 		"goldenrod": _draw_goldenrod()
 		"clover": _draw_clover()
 		"star_thistle": _draw_star_thistle()
+		"purple_deadnettle": _draw_deadnettle()
+		"apple_tree": _draw_apple_tree()
 
 
 func _leaf(from: Vector2, to: Vector2, width: float, col: Color, jagged := false) -> void:
@@ -176,3 +179,62 @@ func _draw_star_thistle() -> void:
 		for i in 7:
 			var a := -PI + i * PI / 6.0
 			draw_line(h, h + Vector2(cos(a) * 4.0, sin(a) * 5.0 - 1.0), yel, 1.6)
+
+
+## Purple deadnettle: a low mint-family weed of early spring. Stacked heart-
+## shaped leaves, green below and dusky purple at the top, with little pink-
+## purple hooded flowers tucked between them.
+func _draw_deadnettle() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_value
+	var s := sin(sway * 1.2) * 1.0
+	var pink := _dull(Color(0.86, 0.45, 0.78))
+	for stalk in [Vector2(-8, 0), Vector2(0, 0), Vector2(8, 0)]:
+		var base: Vector2 = Vector2(stalk.x, 20)
+		var tip: Vector2 = Vector2(stalk.x * 0.7 + s, 2 + absf(stalk.x) * 0.5)
+		draw_line(base, tip, Color(0.4, 0.42, 0.3), 1.6)
+		for i in 4:
+			var t := float(i) / 3.0
+			var p: Vector2 = base.lerp(tip, t)
+			# Leaves go from green at the bottom to purple at the top.
+			var leaf := Color(0.3, 0.52, 0.24).lerp(Color(0.5, 0.25, 0.45), t)
+			var w := 6.0 - 2.5 * t
+			for side in [-1.0, 1.0]:
+				draw_circle(p + Vector2(side * w * 0.6, 0), w * 0.55, leaf)
+			if i >= 2:
+				for k in 3:
+					var a := rng.randf() * TAU
+					draw_circle(p + Vector2(cos(a) * 2.5, sin(a) * 1.5 - 1.0), 1.4, pink)
+		draw_circle(tip, 3.0, Color(0.5, 0.25, 0.45))
+		draw_circle(tip + Vector2(0, -1), 1.6, pink)
+
+
+## A young apple tree in blossom: bees visit the clusters of pink-and-white
+## five-petal flowers.
+func _draw_apple_tree() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = seed_value
+	var bark := Color(0.38, 0.27, 0.18)
+	var s := sin(sway * 0.6) * 1.2
+	draw_line(Vector2(0, 20), Vector2(0, -6), bark, 4.0)
+	var branches := [Vector2(-14 + s, -16), Vector2(13 + s, -18), Vector2(s, -26), Vector2(-7 + s, -24), Vector2(8 + s, -8)]
+	for b in branches:
+		draw_line(Vector2(0, -4), b, bark, 2.0)
+	# Fresh leaves just opening.
+	for i in 18:
+		var b: Vector2 = branches[i % branches.size()]
+		var p := b + Vector2(rng.randf_range(-7, 7), rng.randf_range(-5, 5))
+		draw_circle(p, 2.2, Color(0.42, 0.62, 0.26))
+	var white := _dull(Color(1, 0.98, 0.97))
+	var pink := _dull(Color(0.98, 0.72, 0.8))
+	for i in 34:
+		var b: Vector2 = branches[i % branches.size()]
+		var p := b + Vector2(rng.randf_range(-8, 8), rng.randf_range(-6, 6))
+		# Five petals round a yellow eye; buds stay pink.
+		if rng.randf() < 0.25:
+			draw_circle(p, 1.8, pink.darkened(0.1))
+			continue
+		for k in 5:
+			var a := TAU * k / 5.0 + rng.randf()
+			draw_circle(p + Vector2(cos(a), sin(a)) * 1.7, 1.5, white.lerp(pink, 0.35))
+		draw_circle(p, 0.9, Color(0.95, 0.8, 0.2))

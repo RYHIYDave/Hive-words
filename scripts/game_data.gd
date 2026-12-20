@@ -89,10 +89,11 @@ const PANGRAM_CASH := 25
 const GOAL_CASH := 5
 const SEASON := "Spring"
 # What's really in bloom each season (David: goldenrod is a fall flower).
-# Dandelion: early spring. White clover: late spring into summer.
+# Dandelion, purple deadnettle, apple blossom: early to mid spring.
+# White clover: late spring into summer.
 # Yellow star-thistle: June to fall. Goldenrod: late summer and fall.
 const BLOOMS := {
-	"Spring": ["dandelion", "clover"],
+	"Spring": ["dandelion", "purple_deadnettle", "apple_tree", "clover"],
 	"Summer": ["clover", "star_thistle"],
 	"Fall": ["goldenrod", "star_thistle"],
 }
@@ -246,6 +247,16 @@ const GUIDE := {
 		"title": "Dandelion",
 		"text": "Each dandelion \"flower\" is really a cluster of 100 or more tiny florets. Dandelions bloom early in spring, when little else does, so they give bees pollen and nectar just as colonies start to grow. Leaving some in a lawn feeds the bees.",
 		"wave_line": "Dandelions feed bees in early spring when food is scarce.",
+	},
+	"purple_deadnettle": {
+		"title": "Purple deadnettle",
+		"text": "Purple deadnettle is a little mint-family weed with purple-topped leaves. It's not a stinging nettle at all, hence \"dead\". It blooms in very early spring, sometimes before the snow is gone, so it's one of the first meals of the year for bees.",
+		"wave_line": "One of the first spring meals for bees.",
+	},
+	"apple_tree": {
+		"title": "Apple blossom",
+		"text": "Most apple varieties can't pollinate themselves: they need pollen from a different variety. Bees carry it from tree to tree, and orchards rent hives every spring just for the few weeks the trees are in bloom. A well-pollinated flower makes a bigger, rounder apple.",
+		"wave_line": "Orchards rent hives so bees can set the apple crop.",
 	},
 	"clover": {
 		"title": "White clover",
