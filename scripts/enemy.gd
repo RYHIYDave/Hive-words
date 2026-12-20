@@ -117,6 +117,18 @@ func _thief(delta: float) -> void:
 		_move_to(target_hive.position, delta)
 		return
 	var want: float = stats["steal"]
+	if target_hive.sealed:
+		# Propolis has the entrance glued down to a slit: nothing to grab.
+		state = "flee"
+		flee_to = field.nearest_edge(position)
+		return
+	if kind == "ant" and target_hive.upgrades.has("ant_moat"):
+		# The moat stops them at the hive legs: they give up and leave.
+		state = "flee"
+		flee_to = field.nearest_edge(position)
+		return
+	if target_hive.upgrades.has("entrance_reducer"):
+		want *= 0.5
 	loot = target_hive.take_honey(want)
 	if loot < want:
 		# Nothing left to take: they break in instead.
@@ -136,34 +148,70 @@ func _eater(delta: float) -> void:
 		if _move_to(target_hive.position + Vector2(-facing * (radius + 18.0), 8), delta) or position.distance_to(target_hive.position) < radius + 24.0:
 			state = "eat"
 		return
-	var eat: float = stats["eat"] * delta
+	var factor := 1.0
+	if field.upgrades.has("bear_fence"):
+		factor = D.FENCE_EAT_FACTOR
+		hit(D.FENCE_SHOCK_DPS * delta)
+		field.fence_zap(self)
+		if dead:
+			return
+	var eat: float = stats["eat"] * delta * factor
 	var got: float = target_hive.take_honey(eat)
 	if got < eat:
 		target_hive.damage((eat - got) * 2.0)
-	var smash: float = stats.get("smash", 0.0)
+	var smash: float = stats.get("smash", 0.0) * factor
 	if smash > 0.0:
 		target_hive.damage(smash * delta)
 
 
 func _draw() -> void:
 	var flash := hit_flash > 0.0
-	match kind:
-		"yellowjacket":
-			_draw_wasp(flash)
-		"ant":
-			_draw_ant(flash)
-		"raccoon":
-			_draw_mammal(flash, Color(0.55, 0.55, 0.58), Color(0.15, 0.15, 0.17), true, Color(0.2, 0.2, 0.2))
-		"opossum":
-			_draw_mammal(flash, Color(0.85, 0.84, 0.8), Color(0.95, 0.95, 0.93), false, Color(1, 0.6, 0.7))
-		"bear":
-			_draw_mammal(flash, Color(0.18, 0.13, 0.1), Color(0.55, 0.4, 0.28), false, Color(0.1, 0.08, 0.06))
+	_draw_painted(flash)
 	if hp < max_hp:
 		var w := radius * 2.0
 		draw_rect(Rect2(-w / 2, -radius - 12, w, 4), Color(0, 0, 0, 0.5))
 		draw_rect(Rect2(-w / 2, -radius - 12, w * hp / max_hp, 4), Color(0.95, 0.3, 0.25))
 	if loot > 0.0 and state == "flee":
 		draw_circle(Vector2(0, -radius - 2), 5, Color(1, 0.72, 0.1))
+
+
+## Painted sprites (art/enemies), all facing right; width is set from the radius.
+const ART := {
+	"yellowjacket": preload("res://art/enemies/yellowjacket.png"),
+	"ant": preload("res://art/enemies/ant.png"),
+	"raccoon": preload("res://art/enemies/raccoon.png"),
+	"opossum": preload("res://art/enemies/opossum.png"),
+	"bear": preload("res://art/enemies/bear.png"),
+}
+
+
+func _draw_painted(flash: bool) -> void:
+	var tex: Texture2D = ART.get(kind)
+	if tex == null:
+		return
+	var flying: bool = D.ENEMIES[kind]["flying"]
+	var w := radius * (2.8 if flying else 3.1)
+	if kind == "ant":
+		w = radius * 3.6
+	var sz := tex.get_size() * (w / tex.get_width())
+	var r := radius
+	# Ground shadow (well below a flier).
+	draw_set_transform(Vector2(0, r * 0.7 + (10.0 if flying else 0.0)), 0, Vector2(1, 0.35))
+	draw_circle(Vector2.ZERO, w * 0.4, Color(0, 0, 0, 0.2))
+	# Walking: a little bob and rock. Flying: wing flutter.
+	var bob := 0.0
+	var rock := 0.0
+	var sy := 1.0
+	if flying:
+		sy = 1.0 - 0.1 * absf(sin(anim * 35.0))
+		bob = sin(anim * 6.0) * 1.5
+	else:
+		bob = -absf(sin(anim * 8.0)) * r * 0.08
+		rock = sin(anim * 8.0) * 0.04
+	var tint := Color(1, 1, 1) if not flash else Color(1, 0.45, 0.4)
+	draw_set_transform(Vector2(0, bob), rock * facing, Vector2(facing, sy))
+	draw_texture_rect(tex, Rect2(Vector2(-sz.x / 2, r * 0.7 - sz.y), sz), false, tint)
+	draw_set_transform(Vector2.ZERO, 0, Vector2.ONE)
 
 
 func _draw_wasp(flash: bool) -> void:

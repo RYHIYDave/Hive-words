@@ -31,9 +31,20 @@ var enemies: Array = []
 var towers: Array = []
 var wave_active := false
 var smoke_slow := 0.0
+var upgrades := {}              # apiary-wide shop items (bear_fence, ...)
+var mite_shield := false         # mite treatment: next varroa arrival does nothing
+var zap_timer := 0.0
 var swarm_ready := false        # a mated queen is waiting for the player to pick a slot
-var spawn_queue: Array = []     # [{time, kind, edge}]
+var spawn_queue: Array = []     # [{time, kind, edge, pos}]
 var wave_clock := 0.0
+var day_length := 60.0          # the day (wave) ends after this, once attackers are gone
+## While true (Brian's walkthrough) the day stands still: bees forage and
+## make honey, but no attackers come and the sun doesn't move.
+var hold_spawns := false
+var planted := 0                # flowers planted by the player this run
+## Plants the player can put down, in order. A map sets this to its own
+## real honey plants (Maps.get_map(id)["flowers"]).
+var plant_kinds: Array = D.BLOOMS[D.SEASON]
 var hp_scale := 1.0
 var varroa_timer := 0.0
 var varroa_active := false
@@ -60,7 +71,7 @@ func _ready() -> void:
 	for i in FLOWER_SPOTS.size():
 		var f: Node2D = FlowerScript.new()
 		f.position = FLOWER_SPOTS[i]
-		f.kind = FlowerScript.KINDS[i % FlowerScript.KINDS.size()]
+		f.kind = plant_kinds[i % plant_kinds.size()]
 		f.scale = Vector2(1.35, 1.35)
 		units_layer.add_child(f)
 		flowers.append(f)
@@ -69,6 +80,9 @@ func _ready() -> void:
 
 
 func reset_run() -> void:
+	# Flowers the player planted go; the meadow's own stay.
+	flowers = flowers.slice(0, FLOWER_SPOTS.size())
+	planted = 0
 	for n in units_layer.get_children():
 		if not (n in flowers):
 			n.queue_free()
@@ -81,12 +95,31 @@ func reset_run() -> void:
 	towers.clear()
 	spawn_queue.clear()
 	wave_active = false
+	hold_spawns = false
 	swarm_ready = false
+	upgrades = {}
+	mite_shield = false
 	varroa_active = false
 	for f in flowers:
 		f.nectar = f.MAX_NECTAR
-	found_hive(0, D.START_HONEY)
+	found_hive(0, D.START_HONEY, D.START_DRAWN)
+	for role in D.START_BEES:
+		for i in D.START_BEES[role]:
+			spawn_bee(hives[0], role)
 	select_hive(hives[0])
+
+
+## Removes every hive and bee (a saved run is about to be put back).
+func clear_colonies() -> void:
+	for h in hives:
+		if h != null and is_instance_valid(h):
+			h.queue_free()
+	for b in bees:
+		if is_instance_valid(b):
+			b.queue_free()
+	hives.clear()
+	hives.resize(SLOTS.size())
+	bees.clear()
 
 
 # --- Queries -------------------------------------------------------------------
@@ -184,6 +217,37 @@ func pick_flower(p: Vector2) -> Node2D:
 	return best
 
 
+## Day progress 0..1 (the sun's path across the sky).
+func day_progress() -> float:
+	return clampf(wave_clock / maxf(day_length, 1.0), 0.0, 1.0)
+
+
+## Can a flower be planted at p (field coordinates)?
+func can_plant(p: Vector2) -> bool:
+	if p.x < 30 or p.x > SIZE.x - 30 or p.y < 60 or p.y > SIZE.y - 20:
+		return false
+	for s in SLOTS:
+		if p.distance_to(s) < 70.0:
+			return false
+	for f in flowers:
+		if p.distance_to(f.position) < 44.0:
+			return false
+	return true
+
+
+## Plants a real honey plant the player earned with a 7-letter word.
+func plant_flower(p: Vector2) -> Node2D:
+	var f: Node2D = FlowerScript.new()
+	f.position = p
+	f.kind = plant_kinds[planted % plant_kinds.size()]
+	f.scale = Vector2(1.35, 1.35)
+	units_layer.add_child(f)
+	flowers.append(f)
+	planted += 1
+	puff(p)
+	return f
+
+
 func nearest_edge(p: Vector2) -> Vector2:
 	var opts := [Vector2(-40, p.y), Vector2(SIZE.x + 40, p.y), Vector2(p.x, -40)]
 	var best: Vector2 = opts[0]
@@ -203,14 +267,15 @@ func empty_slots() -> Array:
 
 # --- Building ------------------------------------------------------------------
 
-func found_hive(slot: int, honey: float) -> Node2D:
+func found_hive(slot: int, honey: float, drawn: Array = D.NEW_HIVE_DRAWN) -> Node2D:
 	if hives[slot] != null and is_instance_valid(hives[slot]):
 		hives[slot].queue_free()
 	var h: Node2D = HiveScript.new()
 	h.field = self
 	h.slot_index = slot
 	h.position = SLOTS[slot]
-	h.honey = honey
+	h.setup(drawn)
+	h.honey = minf(honey, h.cap())
 	units_layer.add_child(h)
 	hives[slot] = h
 	return h
@@ -260,14 +325,14 @@ func fire_wax(from: Vector2, target: Node2D, dmg: float) -> void:
 	fx_layer.add_child(f)
 
 
-func float_text(p: Vector2, t: String, c: Color = Color.WHITE, size: int = 22) -> void:
+func float_text(p: Vector2, t: String, c: Color = Color.WHITE, size: int = 22, life: float = 1.4) -> void:
 	var f: Node2D = FxScript.new()
 	f.kind = "text"
 	f.text = t
 	f.color = c
 	f.font_size = size
 	f.position = p
-	f.life = 1.4
+	f.life = life
 	fx_layer.add_child(f)
 
 
@@ -293,17 +358,24 @@ func start_wave(wave: Dictionary, index: int = 0) -> void:
 	entries.shuffle()
 	# Bosses enter after the first few attackers.
 	var n := entries.size()
+	day_length = D.DAY_MIN
+	var window: float = D.DAY_MIN * D.DAY_SPAWN_FRACTION - D.FIRST_SPAWN
 	for i in n:
 		var e: Dictionary = entries[i]
-		var t := D.SPAWN_WINDOW * float(i) / maxf(n - 1, 1)
+		e["pos"] = _spawn_point(e["edge"])
+		# Everyone gets a warning marker first, so attacks are seen coming.
+		var t: float = D.FIRST_SPAWN + window * float(i) / maxf(n - 1, 1)
 		if D.ENEMIES[e["kind"]].get("boss", false):
-			t = 8.0
+			t = D.FIRST_SPAWN + 10.0
 		e["time"] = t + rng.randf_range(0.0, 1.5)
 		spawn_queue.append(e)
 	spawn_queue.sort_custom(func(a, b): return a["time"] < b["time"])
 	wave_clock = 0.0
 	wave_active = true
-	varroa_active = wave.get("hazard", "") == "varroa"
+	varroa_active = wave.get("hazard", "") == "varroa" and not mite_shield
+	if mite_shield and wave.get("hazard", "") == "varroa":
+		event.emit("mites_blocked", {})
+	mite_shield = false
 	varroa_timer = 6.0
 
 
@@ -319,8 +391,8 @@ func _spawn_point(edge: String) -> Vector2:
 			return Vector2(rng.randf_range(60, SIZE.x - 60), -30)
 
 
-func _spawn(kind: String, edge: String) -> void:
-	var p := _spawn_point(edge)
+func _spawn(kind: String, edge: String, at: Vector2 = Vector2.INF) -> void:
+	var p := _spawn_point(edge) if at == Vector2.INF else at
 	if kind == "ant":
 		for i in D.ANT_COLUMN_SIZE:
 			_spawn_one("ant", p + Vector2(rng.randf_range(-6, 6), 0) - (Vector2(360, 330) - p).normalized() * i * 14.0)
@@ -359,13 +431,23 @@ func _process(delta: float) -> void:
 	queue_redraw()
 	if not wave_active:
 		return
-	wave_clock += delta
-	while spawn_queue.size() > 0 and spawn_queue[0]["time"] <= wave_clock:
+	if not hold_spawns:
+		wave_clock += delta
+	# Tell the player a little before each attacker arrives (one alert per group).
+	for s in spawn_queue:
+		if s["time"] - wave_clock > D.WARN_TIME:
+			break
+		if not s.get("warned", false) and not hold_spawns:
+			s["warned"] = true
+			event.emit("incoming", {"kind": s["kind"], "pos": s.get("pos", Vector2.ZERO)})
+	while not hold_spawns and spawn_queue.size() > 0 and spawn_queue[0]["time"] <= wave_clock:
 		var s: Dictionary = spawn_queue.pop_front()
-		_spawn(s["kind"], s["edge"])
+		_spawn(s["kind"], s["edge"], s.get("pos", Vector2.INF))
 	for f in flowers:
 		f.regrow(delta)
 	_rehatch(delta)
+	_traps(delta)
+	_defenses()
 	if varroa_active:
 		varroa_timer -= delta
 		if varroa_timer <= 0.0:
@@ -373,9 +455,36 @@ func _process(delta: float) -> void:
 			_varroa_tick()
 	enemies = enemies.filter(func(e): return is_instance_valid(e) and not e.dead)
 	bees = bees.filter(func(b): return is_instance_valid(b) and not b.dead)
-	if spawn_queue.is_empty() and enemies.is_empty():
+	if not hold_spawns and spawn_queue.is_empty() and enemies.is_empty() and wave_clock >= day_length:
 		wave_active = false
 		event.emit("wave_cleared", {})
+
+
+## Alarm calls and heat balls wait at their hive until an attacker comes close.
+func _defenses() -> void:
+	for h in alive_hives():
+		if h.alarm <= 0 and h.heatballs <= 0:
+			continue
+		var near: Array = enemies.filter(func(e): return is_instance_valid(e) and not e.dead \
+			and e.position.distance_to(h.position) < D.ALARM_RANGE)
+		if near.is_empty():
+			continue
+		if h.alarm > 0:
+			var stings: int = h.alarm
+			h.alarm = 0
+			float_text(h.position + Vector2(0, -110), "ALARM CALL!", Color(1, 0.85, 0.3), 28)
+			event.emit("alarm", {"hive": h})
+			for e in near:
+				e.hit(D.SOLDIER_STING * stings)
+		elif h.heatballs > 0:
+			h.heatballs -= 1
+			var e: Node2D = near[0]
+			for o in near:
+				if o.position.distance_to(h.position) < e.position.distance_to(h.position):
+					e = o
+			float_text(e.position + Vector2(0, -40), "HEAT BALL!", Color(1, 0.5, 0.2), 28)
+			event.emit("heatball", {"hive": h})
+			e.hit(D.HEATBALL_BOSS if e.is_boss() else e.hp + 1.0)
 
 
 func _rehatch(delta: float) -> void:
@@ -385,11 +494,11 @@ func _rehatch(delta: float) -> void:
 			h.rehatch_timer = 0.0
 			continue
 		h.rehatch_timer += delta
-		if h.rehatch_timer >= D.REHATCH_INTERVAL and h.spendable() >= D.REHATCH_COST:
+		if h.rehatch_timer >= h.rehatch_interval() and h.spendable() >= D.REHATCH_COST:
 			h.rehatch_timer = 0.0
 			h.take_honey(D.REHATCH_COST)
 			spawn_bee(h, "soldier")
-			float_text(h.position + Vector2(0, -60), "Soldier hatched", Color(1, 0.8, 0.4), 16)
+			float_text(h.position + Vector2(0, -60), "Guard hatched", Color(1, 0.8, 0.4), 16)
 
 
 ## Mites arrive on the first tick (infest some workers), then spread worker to worker.
@@ -449,6 +558,8 @@ func on_bee_died(b: Node2D, stung: bool) -> void:
 		f.life = 1.2
 		fx_layer.add_child(f)
 	event.emit("bee_died", {"role": b.role, "stung": stung, "mites": b.mites})
+	if is_instance_valid(b.hive) and b.hive.alive:
+		b.hive.check_colony()
 
 
 func on_enemy_killed(e: Node2D) -> void:
@@ -468,7 +579,32 @@ func on_enemy_escaped(e: Node2D) -> void:
 func on_honey_stolen(e: Node2D, h: Node2D, amount: float) -> void:
 	if amount > 0.0:
 		float_text(h.position + Vector2(0, -50), "-%d" % int(ceil(amount)), Color(1, 0.5, 0.3), 18)
-		event.emit("honey_stolen", {"amount": amount})
+		event.emit("honey_stolen", {"amount": amount, "kind": e.kind, "hive": h.slot_index})
+
+
+## Sparks and a crackle when a predator hits the electric fence.
+func fence_zap(e: Node2D) -> void:
+	if zap_timer > 0.0:
+		return
+	zap_timer = 0.35
+	float_text(e.position + Vector2(0, -30), "ZAP!", Color(1, 1, 0.4), 22)
+
+
+## Yellowjacket traps by hives catch wasps that come close.
+func _traps(delta: float) -> void:
+	zap_timer = maxf(zap_timer - delta, 0.0)
+	for h in alive_hives():
+		if not h.upgrades.has("wasp_trap"):
+			continue
+		h.trap_timer += delta
+		if h.trap_timer < D.WASP_TRAP_INTERVAL:
+			continue
+		for e in enemies:
+			if is_instance_valid(e) and not e.dead and e.kind == "yellowjacket" and e.position.distance_to(h.position) < D.WASP_TRAP_RANGE:
+				h.trap_timer = 0.0
+				float_text(e.position + Vector2(0, -20), "Trapped!", Color(1, 0.9, 0.5), 18)
+				e.hit(e.hp + 1.0)
+				break
 
 
 func on_foraged(f: Node2D) -> void:
@@ -484,7 +620,8 @@ func on_nectar_delivered(h: Node2D, amount: float) -> void:
 func wave_end_colony() -> Dictionary:
 	var made := 0.0
 	var wasted := 0.0
-	var repaired := 0.0
+	var ate := 0.0
+	var starved := 0
 	var hatched := 0
 	for h in alive_hives():
 		var amount: float = h.nectar + D.WAVE_END_BONUS_HONEY
@@ -492,16 +629,29 @@ func wave_end_colony() -> Dictionary:
 		var w: float = h.add_honey(amount)
 		made += amount - w
 		wasted += w
-		var workers := bees_of(h, "worker")
-		var before: float = h.structure
-		h.repair(workers * D.REPAIR_PER_WORKER)
-		repaired += h.structure - before
-		# Between waves the hive re-hatches lost soldiers, paying honey for each.
+		# Overnight the colony eats. Short on honey, bees starve.
+		var need: float = h.population() * D.FOOD_PER_BEE
+		var got: float = h.take_honey(need)
+		ate += got
+		var hungry := int(ceil((need - got) / D.FOOD_PER_BEE - 0.001))
+		for i in hungry:
+			if h.lose_bee():
+				starved += 1
+		h.check_colony()
+		if not h.alive:
+			continue
+		# Between waves nurses raise one fallen soldier each for free, then the
+		# hive pays honey for the rest.
+		for n in h.nurses:
+			if bees_of(h, "soldier") >= h.soldier_target:
+				break
+			spawn_bee(h, "soldier")
+			hatched += 1
 		while bees_of(h, "soldier") < h.soldier_target and h.spendable() >= D.REHATCH_COST:
 			h.take_honey(D.REHATCH_COST)
 			spawn_bee(h, "soldier")
 			hatched += 1
-	return {"made": made, "wasted": wasted, "repaired": repaired, "hatched": hatched}
+	return {"made": made, "wasted": wasted, "ate": ate, "starved": starved, "hatched": hatched}
 
 
 # --- Drawing ---------------------------------------------------------------------
@@ -554,3 +704,30 @@ func _draw() -> void:
 			IsoScript.ground_ellipse(self, p, 58 + glow * 6.0, Color(1, 0.92, 0.3, 0.9), 4.0)
 		IsoScript.cinder_block(self, p + Vector2(-18, -2), 30, 12)
 		IsoScript.cinder_block(self, p + Vector2(18, 2), 30, 12)
+	_draw_warnings()
+
+
+## Pulsing markers where attackers are about to come in.
+func _draw_warnings() -> void:
+	if not wave_active:
+		return
+	var font: Font = ThemeDB.fallback_font
+	var pulse := 0.5 + 0.5 * sin(Time.get_ticks_msec() / 120.0)
+	var shown := {}
+	for s in spawn_queue:
+		var dt: float = s["time"] - wave_clock
+		if dt > D.WARN_TIME:
+			break
+		if not s.has("pos"):
+			continue
+		var p: Vector2 = (s["pos"] as Vector2).clamp(Vector2(26, 26), SIZE - Vector2(26, 26))
+		var key := Vector2i(p / 40.0)
+		if shown.has(key):
+			continue
+		shown[key] = true
+		var big: bool = D.ENEMIES[s["kind"]].get("boss", false)
+		var r := (26.0 if big else 18.0) + pulse * 4.0
+		draw_circle(p, r, Color(0.85, 0.12, 0.08, 0.55 + 0.35 * pulse))
+		draw_arc(p, r, 0, TAU, 28, Color(1, 0.95, 0.8), 3.0)
+		draw_string(font, p + Vector2(-6, 9), "!", HORIZONTAL_ALIGNMENT_CENTER, -1, 26, Color.WHITE)
+

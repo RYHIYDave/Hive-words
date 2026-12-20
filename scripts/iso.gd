@@ -5,6 +5,50 @@ extends RefCounted
 
 const TILE := Vector2(80, 40)
 
+## Where the sun is in its day: 0 = sunrise (east, left), 0.5 = noon, 1 = sunset.
+static var sun_p := 0.3
+
+
+## Ground shadow of something `h` pixels tall: long and to the right at
+## sunrise, short and under it at noon, long and to the left at sunset.
+static func shadow_vec(h: float) -> Vector2:
+	var a := PI * clampf(sun_p, 0.0, 1.0)
+	var length := h * (0.25 + 1.1 * (1.0 - sin(a)))
+	return Vector2(cos(a), 0.35 + 0.3 * sin(a)).normalized() * length
+
+
+## A soft cast shadow from a footprint at `c`, `w` wide, for an object `h` tall.
+static func cast_shadow(ci: CanvasItem, c: Vector2, w: float, h: float, alpha := 0.2) -> void:
+	var v := shadow_vec(h)
+	var len := v.length()
+	ci.draw_set_transform(c + v * 0.5, v.angle(), Vector2((len + w) / w, 0.5))
+	ci.draw_circle(Vector2.ZERO, w * 0.5, Color(0, 0, 0, alpha))
+	ci.draw_set_transform(Vector2.ZERO, 0, Vector2.ONE)
+	ground_ellipse(ci, c, w * 0.45, Color(0, 0, 0, alpha * 0.8))
+
+
+## A box's shadow on the ground: the footprint swept along the sun's shadow
+## vector, with a soft edge (a few grown layers) and a cool tint, like real
+## shade on grass. Fainter near noon is wrong for real light, so we keep it
+## steady and let the length do the work.
+static func box_shadow(ci: CanvasItem, c: Vector2, w: float, h: float, alpha := 0.32) -> void:
+	var foot := diamond(c, w)
+	var v := shadow_vec(h)
+	var pts := PackedVector2Array()
+	for p in foot:
+		pts.append(p)
+		pts.append(p + v)
+	var hull := Geometry2D.convex_hull(pts)
+	var tint := Color(0.04, 0.06, 0.14)
+	for d in [9.0, 6.0, 3.0, 0.0]:
+		var grown: Array = [hull]
+		if d > 0.0:
+			grown = Geometry2D.offset_polygon(hull, d)
+		for poly in grown:
+			ci.draw_colored_polygon(poly, Color(tint, alpha * 0.25))
+	# Contact shade right under the box.
+	ground_ellipse(ci, c, w * 0.42, Color(tint, alpha * 0.6))
+
 
 ## Diamond (footprint) centred at c, `w` wide and w/2 tall.
 static func diamond(c: Vector2, w: float) -> PackedVector2Array:

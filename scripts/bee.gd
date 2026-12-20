@@ -134,28 +134,51 @@ func _soldier(delta: float) -> void:
 		_orbit(delta)
 
 
+const TEX_BODY := preload("res://art/bees/worker_body.png")
+var facing := 1.0
+var _last_x := 0.0
+
+
 func _draw() -> void:
-	var body := Color(1, 0.8, 0.15) if role == "worker" else Color(0.98, 0.62, 0.1)
-	var s := 1.0 if role == "worker" else 1.25
-	# Ground shadow: bees fly, so it sits well below them.
-	draw_set_transform(Vector2(4, 16), 0, Vector2(1, 0.5))
-	draw_circle(Vector2.ZERO, 5.0 * s, Color(0, 0, 0, 0.15))
-	draw_set_transform(Vector2.ZERO, 0, Vector2.ONE)
-	# Wings
-	var w := 0.5 + 0.5 * absf(sin(flap))
-	draw_set_transform(Vector2(-2, -5) * s, 0, Vector2(0.6, w))
-	draw_circle(Vector2.ZERO, 5.0 * s, Color(1, 1, 1, 0.75))
-	draw_set_transform(Vector2(3, -5) * s, 0, Vector2(0.6, w))
-	draw_circle(Vector2.ZERO, 5.0 * s, Color(1, 1, 1, 0.75))
-	draw_set_transform(Vector2.ZERO, 0, Vector2(1.3, 1))
-	draw_circle(Vector2.ZERO, 5.5 * s, body)
-	draw_set_transform(Vector2.ZERO, 0, Vector2.ONE)
-	draw_line(Vector2(-1.5, -5) * s, Vector2(-1.5, 5) * s, Color(0.1, 0.08, 0.05), 2.0 * s)
-	draw_line(Vector2(2.5, -5) * s, Vector2(2.5, 5) * s, Color(0.1, 0.08, 0.05), 2.0 * s)
-	if role == "soldier":
-		draw_line(Vector2(-7, 0) * s, Vector2(-10, 0) * s, Color(0.1, 0.08, 0.05), 1.5)
-	if carrying > 0.0:
-		draw_circle(Vector2(0, 6), 2.5, Color(1, 0.6, 0.1))
+	if absf(position.x - _last_x) > 0.05:
+		facing = signf(position.x - _last_x)
+	_last_x = position.x
+	# Soldiers are the same honeybees: guard bees, a touch bigger and darker here
+	# so you can tell them apart.
+	var s := 0.19 if role == "worker" else 0.22
+	var tint := Color(1, 1, 1) if role == "worker" else Color(0.92, 0.82, 0.74)
 	if mites:
-		draw_circle(Vector2(1, -2), 1.8, Color(0.7, 0.1, 0.05))
-		draw_circle(Vector2(-3, 2), 1.6, Color(0.7, 0.1, 0.05))
+		tint = tint.lerp(Color(0.75, 0.55, 0.5), 0.35)
+	var sz := TEX_BODY.get_size() * s
+	# Ground shadow: bees fly, so it sits well below them.
+	draw_set_transform(Vector2(3, 13), 0, Vector2(1, 0.5))
+	draw_circle(Vector2.ZERO, sz.x * 0.3, Color(0, 0, 0, 0.15))
+	draw_set_transform(Vector2(0, sin(flap * 0.35) * 1.2), 0, Vector2(facing, 1))
+	draw_texture_rect(TEX_BODY, Rect2(-sz / 2, sz), false, tint)
+	# Wings beat fast: a blurred stroke between the up and down positions,
+	# plus the wing where it is now.
+	var root := Vector2(sz.x * 0.08, -sz.y * 0.12)
+	var beat := sin(flap * 2.2)
+	for k in 2:
+		var off := -0.35 * k
+		for ghost in [-1.0, 1.0]:
+			_wing(root, -2.2 + off + ghost * 0.75, sz.x * 0.5, Color(1, 1, 1, 0.12))
+		_wing(root, -2.2 + off + beat * 0.75, sz.x * 0.5, Color(0.97, 0.98, 1, 0.6))
+	draw_set_transform(Vector2.ZERO, 0, Vector2.ONE)
+	if carrying > 0.0:
+		draw_circle(Vector2(-2 * facing, 5), 2.0, Color(1, 0.6, 0.1))
+	if mites:
+		draw_circle(Vector2(1, -2), 1.6, Color(0.55, 0.12, 0.05))
+		draw_circle(Vector2(-3, 2), 1.4, Color(0.55, 0.12, 0.05))
+
+
+## One wing: a thin ellipse from the thorax at angle `ang` (in the bee's own space).
+func _wing(root: Vector2, ang: float, length: float, c: Color) -> void:
+	var pts := PackedVector2Array()
+	var dir := Vector2(cos(ang), sin(ang))
+	var nrm := Vector2(-dir.y, dir.x)
+	for i in 12:
+		var t := TAU * i / 12.0
+		pts.append(root + dir * (length * 0.5) * (1.0 + cos(t)) + nrm * (length * 0.22) * sin(t))
+	draw_colored_polygon(pts, c)
+	draw_polyline(pts + PackedVector2Array([pts[0]]), Color(0.45, 0.35, 0.25, c.a * 0.6), 0.6)

@@ -32,9 +32,11 @@ new = """\t\t// Pack is shipped as base64 text; decode it and preload it as a bu
 \t\tconst startFromText = (override) => fetch('index.pck.txt')
 \t\t\t.then((r) => { if (!r.ok) throw new Error('index.pck.txt: HTTP ' + r.status); return r.text(); })
 \t\t\t.then((b64) => {
-\t\t\t\tconst bin = atob(b64.trim());
+\t\t\t\tlet bin = atob(b64.trim());
+\t\t\t\tb64 = null;
 \t\t\t\tconst buf = new Uint8Array(bin.length);
 \t\t\t\tfor (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
+\t\t\t\tbin = null;   // iPhones are tight on memory: drop the text copies now
 \t\t\t\tengine.config.update(override);
 \t\t\t\tengine.config.args = ['--main-pack', 'index.pck'].concat(engine.config.args);
 \t\t\t\treturn Promise.all([engine.init('index'), engine.preloadFile(buf.buffer, 'index.pck')]);

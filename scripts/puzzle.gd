@@ -102,18 +102,31 @@ func remaining_words() -> Array:
 
 
 ## What a word builds, decided only by the word (design doc mapping table).
-## Returns "comb", "worker", "soldier", "tower" or "queen".
+## Returns "young", "worker", "soldier", "comb", "flower", "propolis",
+## "alarm", "heatball" or "queen".
 static func kind_for(word: String, pangram: bool) -> String:
 	if pangram:
 		return "queen"
 	var n := word.length()
-	if n <= 3:
-		return "comb"
-	if n == 4:
-		return "worker"
+	# The bees you need lots of come from the short words (David): 3 letters
+	# raise a new bee. New bees nurse the brood today and grow into guards
+	# (internal id "soldier") by the next morning. 4 makes a forager, and 5
+	# buys a guard right now, for when trouble is already coming.
+	# Comb is only needed once the frames fill up, so drawing a new frame
+	# takes a longer 6-letter word.
+	# Every word lays eggs (main._build); up to six letters that's all it does.
 	if n <= 6:
-		return "soldier"
-	return "tower"
+		return "eggs"
+	# Seven plants a flower (a nectar source); eight or more builds a tower.
+	if n == 7:
+		return "flower"
+	# Long words earn real bee defenses (David): 8 seals the entrance with
+	# propolis, 9-10 primes an alarm call, 11+ a heat ball.
+	if n == 8:
+		return "propolis"
+	if n <= 10:
+		return "alarm"
+	return "heatball"
 
 
 ## Proposed drone rule: any word that uses a letter twice also gives a drone.

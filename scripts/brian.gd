@@ -4,6 +4,7 @@ extends Control
 ## a speech bubble with his portrait. Never pauses the game: tap to move on.
 
 signal finished
+signal line_shown(text: String)
 
 const PORTRAIT := 138.0
 
@@ -11,17 +12,76 @@ var queue: Array = []
 var label: RichTextLabel
 var hint: Label
 var showing := false
-var mood := "grumpy"        # grumpy, pleased, alarmed
+var mood := "grumpy"        # base mood: grumpy, pleased, alarmed
 var blink := 0.0
 var talk := 0.0
-# Optional illustrated portraits (res://art/brian_<mood>.png). When present
-# they replace the code-drawn face; otherwise the drawing is used.
+var linger := 0.0   # seconds a finished line has been up; it closes itself (David 12:53)
+# Illustrated portraits (res://art/brian_<face>.png). When none load, the
+# code-drawn face is used instead.
 var portraits := {}
+# Every face Brian has, and the base mood it belongs to. A line names either a
+# specific face (so the picture matches what he's saying) or a base mood, in
+# which case he picks one of that mood's faces he didn't just use.
+const FACE_MOOD := {
+	"grumpy": "grumpy", "skeptical": "grumpy", "stern": "grumpy", "eyeroll": "grumpy",
+	"suspicious": "grumpy", "exasperated": "grumpy", "sigh": "grumpy", "angry": "grumpy",
+	"determined": "grumpy", "sleepy": "grumpy", "thinking": "grumpy", "confused": "grumpy",
+	"pleased": "pleased", "laughing": "pleased", "wink": "pleased", "proud": "pleased",
+	"teaching": "pleased", "sly": "pleased", "excited": "pleased", "chuckle": "pleased",
+	"impressed": "pleased", "warm": "pleased", "thumbsup": "pleased", "mischief": "pleased",
+	"nostalgic": "pleased", "shrug": "pleased", "pointing": "pleased",
+	"alarmed": "alarmed", "worried": "alarmed", "surprised": "alarmed", "sad": "alarmed",
+	"nervous": "alarmed",
+}
+var face := "grumpy"
+const CALMER := {}   # faces redrawn subtle (David 16:23); kept for future tweaks
+
+
+var compact := false
+var hold := false   # hidden while a full-screen panel (the hive) is open; lines wait
+
+
+## Hide Brian while a panel is open; anything he has to say waits till it closes.
+func set_hold(on: bool) -> void:
+	hold = on
+	visible = showing and not on
+
+
+## A short strip version (smaller face, smaller text) for when the hive is
+## open, so he sits under the hive panel instead of over its controls.
+func set_compact(on: bool) -> void:
+	compact = on
+	size.y = 104.0 if on else 178.0
+	var pw := _portrait_r() * 2.0 + 10.0
+	var fs := 16 if on else 20
+	label.position = Vector2(pw + 14, 8 if on else 14)
+	label.size = Vector2(size.x - pw - 30, size.y - (24 if on else 40))
+	label.add_theme_font_size_override("normal_font_size", fs)
+	label.add_theme_font_size_override("bold_font_size", fs)
+	hint.position = Vector2(size.x - 150, size.y - (20 if on else 26))
+	queue_redraw()
+
+
+func _portrait_r() -> float:
+	return 46.0 if compact else 73.0
+
+
+func _pick_face() -> void:
+	if portraits.has(mood):
+		face = mood
+	else:
+		var options: Array = FACE_MOOD.keys().filter(
+			func(f): return FACE_MOOD[f] == mood and portraits.has(f) and f != face)
+		face = options[randi() % options.size()] if not options.is_empty() else mood
+	# David 16:18: some faces are too much; show a calmer one instead.
+	face = CALMER.get(face, face)
+	# The code-drawn fallback only knows the three base moods.
+	mood = FACE_MOOD.get(mood, "grumpy")
 
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	for m in ["grumpy", "pleased", "alarmed"]:
+	for m in FACE_MOOD:
 		var path := "res://art/brian_%s.png" % m
 		if ResourceLoader.exists(path):
 			portraits[m] = load(path)
@@ -78,11 +138,14 @@ func _next() -> void:
 	else:
 		label.text = l
 		mood = "grumpy"
+	_pick_face()
 	label.visible_ratio = 0.0
 	talk = 0.0
+	linger = 0.0
 	showing = true
-	visible = true
-	hint.text = "tap to continue" if queue.size() > 0 else "tap to close"
+	visible = not hold
+	hint.text = ""
+	line_shown.emit(label.text)
 
 
 func _gui_input(ev: InputEvent) -> void:
@@ -106,6 +169,11 @@ func _process(delta: float) -> void:
 		talk += delta
 		var n := maxi(label.get_total_character_count(), 1)
 		label.visible_ratio = minf(1.0, talk * 60.0 / n)
+	elif showing:
+		# Enough time to read it, then on to the next line or away.
+		linger += delta
+		if linger > 2.5 + label.get_total_character_count() * 0.035:
+			_next()
 	queue_redraw()
 
 
@@ -118,14 +186,15 @@ func _draw() -> void:
 	sb.set_corner_radius_all(18)
 	sb.shadow_color = Color(0, 0, 0, 0.3)
 	sb.shadow_size = 8
-	draw_style_box(sb, Rect2(Vector2(PORTRAIT * 0.55, 0), Vector2(size.x - PORTRAIT * 0.55, size.y)))
+	var r := _portrait_r()
+	var bx := PORTRAIT * 0.55 if not compact else r + 4.0
+	draw_style_box(sb, Rect2(Vector2(bx, 0), Vector2(size.x - bx, size.y)))
 	# Round badge behind his portrait
-	var bc := Vector2(PORTRAIT * 0.55, size.y * 0.5)
-	draw_circle(bc, 77, Color(0.45, 0.3, 0.12))
-	draw_circle(bc, 73, Color(0.62, 0.82, 0.95))
-	var tex: Texture2D = portraits.get(mood, portraits.get("grumpy"))
+	var bc := Vector2(bx, size.y * 0.5)
+	draw_circle(bc, r + 4.0, Color(0.45, 0.3, 0.12))
+	draw_circle(bc, r, Color(0.62, 0.82, 0.95))
+	var tex: Texture2D = portraits.get(face, portraits.get(mood, portraits.get("grumpy")))
 	if tex:
-		var r := 73.0
 		draw_texture_rect(tex, Rect2(bc - Vector2(r, r), Vector2(r, r) * 2.0), false)
 	else:
 		_draw_brian(bc + Vector2(0, 8))

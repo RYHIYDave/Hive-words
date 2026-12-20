@@ -20,11 +20,11 @@ ROOT = Path(__file__).resolve().parent.parent
 LISTS = ROOT / "tools" / "wordlists"
 OUT = ROOT / "data" / "puzzles.json"
 
-SCOWL_SIZES = [10, 20, 35]
+SCOWL_SIZES = [10, 20, 35, 40, 50]  # 50 = a standard spellchecker size; 35 alone missed words like BUMBLE and TITHE
 MIN_LEN = 3
 # Like the classic puzzle, S is never offered (it turns every noun into two words).
 BANNED_LETTERS = set("s")
-MIN_WORDS, MAX_WORDS = 25, 70
+MIN_WORDS, MAX_WORDS = 30, 90
 
 
 def tier(n: int) -> str:
