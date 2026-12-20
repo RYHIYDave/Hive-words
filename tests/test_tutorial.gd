@@ -28,7 +28,7 @@ func _init() -> void:
 	main.new_run()
 	main._greet()
 	expect(main.tut_step == "spell", "starts on spell")
-	expect(main.pointer.visible, "points at the letters")
+	expect(main.panel.guide_word.length() == 3, "lights up a free 3-letter word")
 	var w3: String = main._example(3)
 	expect(w3.length() >= 3, "has an example word")
 	_spell(main, w3)

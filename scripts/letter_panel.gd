@@ -73,7 +73,22 @@ func _gui_input(ev: InputEvent) -> void:
 			return
 
 
+## Light up a word's letters (David: show a free word at the start). The
+## next letter to tap glows brightest. "" turns it off.
+var guide_word := ""
+var typed := ""
+var glow_t := 0.0
+
+
+func guide(w: String) -> void:
+	guide_word = w.to_upper()
+	queue_redraw()
+
+
 func _process(delta: float) -> void:
+	if guide_word != "":
+		glow_t += delta
+		queue_redraw()
 	if press_time > 0.0:
 		press_time -= delta
 		if press_time <= 0.0:
@@ -98,11 +113,30 @@ func _draw() -> void:
 			var ring := _hex_points(c, R * (1.0 + 0.35 * t))
 			ring.append(ring[0])
 			draw_polyline(ring, Color(1, 0.8, 0.2, k * 0.9), 5.0, true)
+		var lit := 0.0
+		if guide_word != "":
+			var letter := _letter_at(i).to_upper()
+			var done := typed.length() if guide_word.begins_with(typed.to_upper()) else 0
+			if done < guide_word.length() and guide_word[done] == letter:
+				lit = 0.8 + 0.2 * sin(glow_t * 6.0)
+			elif guide_word.contains(letter):
+				lit = 0.3
+		if lit > 0.5:
+			fill = fill.lerp(Color(1, 1, 0.55), 0.7 * lit)
 		var edge := Color(0.72, 0.42, 0.05) if i == 0 else Color(0.85, 0.7, 0.4)
 		var pts := _hex_points(c, r)
 		draw_colored_polygon(pts, fill)
 		pts.append(pts[0])
 		draw_polyline(pts, edge, 4.0, true)
+		if lit > 0.5:
+			# The next letter to tap: a bright pulsing rim.
+			var rim := _hex_points(c, r - 4.0)
+			rim.append(rim[0])
+			draw_polyline(rim, Color(1, 0.4, 0.0, lit), 9.0, true)
+		elif lit > 0.0:
+			var rim := _hex_points(c, r - 3.0)
+			rim.append(rim[0])
+			draw_polyline(rim, Color(1, 0.65, 0.1, 0.8), 5.0, true)
 		var l := _letter_at(i)
 		var fs := 46
 		var s := font.get_string_size(l, HORIZONTAL_ALIGNMENT_LEFT, -1, fs)

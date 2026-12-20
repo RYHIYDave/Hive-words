@@ -553,14 +553,15 @@ func _tutorial(step: String, before: Array = []) -> void:
 	var panel_rect := Rect2(W / 2 - 60, FIELD_Y + FieldScript.SIZE.y + 134 + 105, 120, 120)
 	match step:
 		"spell":
-			# Show it: a ghost finger taps the gold center, two letters, Enter.
+			# A ring on the gold letter and a banner (David likes the banners;
+			# the ghost-finger demo was cut).
 			lines.append([L.TUT_SPELL, "teaching"])
-			var hx: Array = panel.hex_points()
-			pointer.show_demo([hx[0], hx[1], hx[2], enter_button.position + enter_button.size / 2])
+			pointer.point_at(Rect2())
+			panel.guide(_example(3))   # a free word, lit up letter by letter (David)
 		"soldier":
 			lines.append([L.TUT_SOLDIER, "impressed"])
-			var hx: Array = panel.hex_points()
-			pointer.show_demo([hx[4], hx[0], hx[5], hx[6], enter_button.position + enter_button.size / 2])
+			pointer.point_at(Rect2())
+			panel.guide(_example(4))
 		"hive":
 			lines.append([L.TUT_HIVE, "pointing"])
 			var hp: Vector2 = field.position + field.hives[0].position
@@ -589,6 +590,7 @@ func _tut_event(ev: String) -> void:
 			tut_step = ""
 			field.hold_spawns = false
 			pointer.point_at(Rect2())
+			panel.guide("")
 			for id in ["tutorial", "kind_young", "kind_worker", "release", "dawn_timer", "hive_open"]:
 				tips_seen[id] = true
 			_save_tips()
@@ -920,8 +922,6 @@ func _on_letter(l: String) -> void:
 	if current.length() >= 19:
 		return
 	current += l
-	if tut_step in ["spell", "soldier"] and not pointer.demo.is_empty():
-		pointer.visible = false   # they've got it; get out of the way
 	sfx.play("tap")
 	_buzz(12)
 	_refresh_word()
@@ -1087,6 +1087,8 @@ func _jackpot() -> void:
 
 ## Honey a word costs: what it takes to raise those bees or that wax.
 func _word_cost(w: String) -> float:
+	if tut_step in ["spell", "soldier"]:
+		return 0.0   # the walkthrough's words are on the house
 	var kind := PuzzleScript.kind_for(w, puzzle.is_pangram(w))
 	return float(D.WORD_COST.get(kind, 0.0))
 
@@ -1795,6 +1797,7 @@ func _open_guide() -> void:
 
 func _refresh_word() -> void:
 	word_label.text = current if current != "" else " "
+	panel.typed = current
 	# Show what the word will make, as a picture beside it.
 	var pk := _preview_kind()
 	preview_icon.visible = pk != ""
@@ -1862,7 +1865,7 @@ func _point_hive(h: Node2D) -> void:
 	var hp: Vector2 = field.position + h.position
 	pointer.point_at(Rect2(hp - Vector2(50, 90), Vector2(100, 110)))
 	get_tree().create_timer(6.0).timeout.connect(func():
-		if tut_step == "" and pointer.demo.is_empty():
+		if tut_step == "":
 			pointer.point_at(Rect2()))
 
 

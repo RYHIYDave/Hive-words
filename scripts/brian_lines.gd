@@ -33,7 +33,7 @@ const FIRST_KIND := {
 const RELEASE_PROMPT := ["Every bee you raise eats honey. Can't make more by starin' at 'em. When you're done, hit [b]Start the day[/b] and let the foragers fly. Start early and I'll throw in a few bucks. Keep spellin' all day, too.", "pointing"]
 
 # First-morning walkthrough. Brian nudges, but never gives away a word.
-const TUT_SPELL := "Watch. Then you try."
+const TUT_SPELL := "Tap the glowin' letters. This one's on me."
 
 const TUT_SOLDIER := "Good! Now a longer one."
 
