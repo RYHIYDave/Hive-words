@@ -68,6 +68,7 @@ var mailed_queens := 0   # shop queens arrive already mated
 var words_total := 0
 var words_this_wave := 0
 var lost_bees := 0
+var bees_raised := 0
 var honey_stolen := 0.0
 var nectar_this_wave := 0.0
 var kills := 0
@@ -738,6 +739,7 @@ func _reset_wave_stats() -> void:
 	combo = 0
 	words_this_wave = 0
 	lost_bees = 0
+	bees_raised = 0
 	honey_stolen = 0.0
 	nectar_this_wave = 0.0
 
@@ -858,33 +860,33 @@ func _wave_cleared() -> void:
 	var colony: Dictionary = field.wave_end_colony()
 	_unlock("honey")
 	var last := wave_index >= D.WAVES.size() - 1
-	var body := "[b]Words found:[/b] %d\n[b]Honey made:[/b] %d (nectar processed into honey)" % [words_this_wave, int(colony["made"])]
+	# A short scoreboard (David: the old report was "a ton of nonsense").
+	var icon := "[img=26]res://art/ui/honey.png[/img]"
+	var made := int(colony["made"])
+	var stolen := int(honey_stolen)
+	var body := "[center][font_size=28]"
+	body += "%d words      +%d %s" % [words_this_wave, made, icon]
+	if stolen > 0:
+		body += "  [color=#b04000]-%d stolen[/color]" % stolen
+	body += "\n%d bees raised      %d lost" % [bees_raised, lost_bees]
+	body += "[/font_size]\n"
 	var won := 0
 	for g in goals:
 		var done: bool = g["have"] >= g["need"]
 		if done:
 			won += D.GOAL_CASH
-		body += "\n%s %s" % ["[color=#2a7a10][b]Goal done:[/b][/color]" if done else "[color=#8a6a50]Goal missed:[/color]", g["text"]]
+		body += ("\n[color=#2a7a10][b]%s[/b][/color]" if done else "\n[color=#a89880][s]%s[/s][/color]") % g["text"]
 	if won > 0:
 		cash += won
-		body += "\n[b]Goal bonus:[/b] +$%d (you have $%d)" % [won, cash]
+		body += "\n[color=#2a7a10][b]+$%d[/b][/color]" % won
 	goals.clear()
 	_update_goals()
-	if colony["wasted"] > 0.5:
-		body += "\n[color=#b04000]%d honey wasted: comb was full. Spell 3-letter words for more storage.[/color]" % int(colony["wasted"])
-	if colony["repaired"] > 0.5:
-		body += "\n[b]Hive repairs:[/b] +%d by workers" % int(colony["repaired"])
-	if colony["hatched"] > 0:
-		body += "\n[b]Guards re-hatched:[/b] %d (%d honey)" % [colony["hatched"], colony["hatched"] * int(D.REHATCH_COST)]
-	if honey_stolen > 0.5:
-		body += "\n[b]Honey stolen:[/b] %d" % int(honey_stolen)
-	body += "\n[b]Bees lost:[/b] %d" % lost_bees
-	body += "\n\n" + _wave_fact()
+	var fresh := not guide_queue.is_empty()
+	guide_queue.clear()
 	_refresh()
 	if last:
 		sfx.play("win")
-		var score := _score()
-		body += "\n\n[b]Final score: %d[/b] (honey saved + 10 per word + 50 per wave)" % score
+		body += "\n\n[font_size=28][b]Score: %d[/b][/font_size][/center]" % _score()
 		body += "\n\n[i]Brian: %s[/i]" % L.WIN[0]
 		brian.clear()
 		_show_overlay("You beat the black bear!", body, "Play again", "restart")
@@ -892,21 +894,11 @@ func _wave_cleared() -> void:
 		return
 	var next_wave: Dictionary = D.WAVES[wave_index + 1]
 	body += "\n\n[b]Tomorrow:[/b] " + _wave_preview(next_wave)
+	if fresh:
+		body += "\n[color=#8a5a10]New in the Field guide[/color]"
+	body += "[/center]"
 	_set_light(Color(0.95, 0.72, 0.62))
-	body += "\n\nFresh letters at dawn."
 	_show_overlay("Dusk, day %d" % (wave_index + 1), body, "Sleep till dawn", "next_wave")
-
-
-func _wave_fact() -> String:
-	var lines: Array = []
-	for id in guide_queue:
-		lines.append("[b]New field guide entry: %s.[/b] %s" % [D.GUIDE[id]["title"], D.GUIDE[id]["wave_line"]])
-	guide_queue.clear()
-	if lines.is_empty():
-		var ids := unlocked.keys()
-		var id: String = ids[rng.randi_range(0, ids.size() - 1)]
-		lines.append("[i]Bee fact:[/i] " + D.GUIDE[id]["wave_line"])
-	return "\n".join(lines)
 
 
 func _wave_preview(wave: Dictionary) -> String:
@@ -921,7 +913,7 @@ func _wave_preview(wave: Dictionary) -> String:
 		parts.append("%d %s%s" % [n, nm, from])
 	var s := ", ".join(parts)
 	if wave.get("hazard", "") == "varroa":
-		s += ", plus [color=#b04000]varroa mites[/color] (a real danger: keep honey for a mite check)"
+		s += ", plus [color=#b04000]varroa mites[/color]"
 	return s
 
 
@@ -935,9 +927,7 @@ func _game_over() -> void:
 	phase = "over"
 	sfx.play("lose")
 	mite_button.visible = false
-	var body := "Every hive has fallen. The meadow critters are very full.\n\n"
-	body += "You reached wave %d and found %d words.\n[b]Score: %d[/b]\n\n" % [wave_index + 1, words_total, words_total * 10 + wave_index * 50]
-	body += "Tip: guard bees (4-letter words) stop thieves, and comb (3-letter words) stores the honey you need for re-hatching."
+	var body := "[center][font_size=28]Day %d      %d words\n[b]Score: %d[/b][/font_size][/center]" % [wave_index + 1, words_total, words_total * 10 + wave_index * 50]
 	body += "\n\n[i]Brian: %s[/i]" % L.LOSE[0]
 	brian.clear()
 	_show_overlay("The hive has fallen", body, "Try again", "restart")
@@ -1086,6 +1076,7 @@ func _submit() -> void:
 	if kind in ["worker", "soldier", "nurse", "young"]:
 		_unlock("age_jobs")
 		_goal_progress("bees", 1, false)
+		bees_raised += 1
 	if PuzzleScript.gives_drone(w):
 		drones += 1
 		msg += "  +1 drone (repeated letter)"
@@ -1372,6 +1363,9 @@ func _debug_boxes() -> void:
 		h.honey = h.cap() * 0.7
 	if typeof(q) == TYPE_STRING and "calm" in q:
 		field.hold_spawns = true   # no critters, for screenshots
+	if typeof(q) == TYPE_STRING and "dusk" in q:
+		# Jump to the end-of-day report, for screenshots.
+		get_tree().create_timer(1.5).timeout.connect(_wave_cleared)
 	if typeof(q) == TYPE_STRING and "qcell" in q:
 		# A capped queen cell, ready to split.
 		field.hives[0].start_queen_cell()
