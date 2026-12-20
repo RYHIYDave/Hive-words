@@ -182,6 +182,18 @@ func _tex_box(name: String, lip: int) -> StyleBoxTexture:
 
 
 ## Dark wooden sign buttons for things that sit on the meadow.
+const HONEY_ICON := preload("res://art/ui/honey.png")
+
+
+## Puts the honey drop after a button's number: "Hint 5" + drop.
+func _honey_icon(b: Button) -> Button:
+	b.icon = HONEY_ICON
+	b.icon_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	b.add_theme_constant_override("icon_max_width", 30)
+	b.add_theme_constant_override("h_separation", 6)
+	return b
+
+
 func _wood_button(b: Button) -> Button:
 	b.add_theme_stylebox_override("normal", _tex_box("btn_wood", 5))
 	b.add_theme_stylebox_override("hover", _tex_box("btn_wood", 5))
@@ -252,7 +264,15 @@ func _build_ui() -> void:
 	# Top bar
 	_tiled("wood_dark", Vector2(0, 0), Vector2(W, TOP_H))
 	_rect(Vector2(0, TOP_H - 4), Vector2(W, 4), Color(0.16, 0.08, 0.02))
-	honey_label = _label("", Vector2(16, 0), Vector2(300, TOP_H), 28)
+	var top_icon := TextureRect.new()
+	top_icon.texture = HONEY_ICON
+	top_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	top_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	top_icon.position = Vector2(12, TOP_H / 2 - 20)
+	top_icon.size = Vector2(40, 40)
+	top_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ui.add_child(top_icon)
+	honey_label = _label("", Vector2(56, 0), Vector2(260, TOP_H), 28)
 	honey_label.add_theme_color_override("font_color", HONEY)
 	wave_label = _label("", Vector2(230, 0), Vector2(290, TOP_H), 22, HORIZONTAL_ALIGNMENT_CENTER)
 	wave_label.add_theme_color_override("font_color", Color(1, 0.95, 0.85))
@@ -286,10 +306,11 @@ func _build_ui() -> void:
 	panel.letter_pressed.connect(_on_letter)
 	ui.add_child(panel)
 	var py := by + 170
-	_button("Shuffle\n(1 honey)", Vector2(14, py), Vector2(170, 100), _shuffle, 20)
-	_button("Hint\n(5 honey)", Vector2(14, py + 116), Vector2(170, 100), _hint, 20)
+	_honey_icon(_button("Shuffle 1", Vector2(14, py), Vector2(170, 100), _shuffle, 22))
+	_honey_icon(_button("Hint 5", Vector2(14, py + 116), Vector2(170, 100), _hint, 22))
 	_button("Delete", Vector2(W - 184, py), Vector2(170, 100), _delete, 24)
-	enter_button = _button("Enter", Vector2(W - 184, py + 116), Vector2(170, 100), _submit, 26)
+	enter_button = _honey_icon(_button("Enter", Vector2(W - 184, py + 116), Vector2(170, 100), _submit, 26))
+	enter_button.icon = null
 	go_button = _button("Release the wave", Vector2(110, 1280 - 78), Vector2(500, 66), _start_wave, 28)
 	mite_button = _button("Mite check (6 honey)", Vector2(170, FIELD_Y + 140), Vector2(380, 58), _mite_check, 22)
 	mite_button.visible = false
@@ -1798,7 +1819,7 @@ func _refresh() -> void:
 	if words_button and puzzle:
 		words_button.text = "Words %d/%d" % [puzzle.found_this_wave.size(), puzzle.words.size()]
 		words_button.visible = not (hive_view.visible or shop_view.visible or words_view.visible)
-	honey_label.text = "Honey %d  $%d" % [int(field.total_honey()), cash]
+	honey_label.text = "%d    $%d" % [int(field.total_honey()), cash]
 	wave_label.text = "%s, day %d / %d" % [D.SEASON, mini(wave_index + 1, D.WAVES.size()), D.WAVES.size()]
 	if phase == "build":
 		wave_label.text += "\nDawn  0:%02d" % int(ceil(dawn_left))
@@ -1840,8 +1861,8 @@ func _refresh() -> void:
 	# The word's honey price sits on Enter, like Shuffle and Hint.
 	if enter_button:
 		var pc: float = D.WORD_COST.get(_preview_kind(), 0.0)
-		enter_button.text = "Enter\n(%s honey)" % _num(pc) if pc > 0.0 else "Enter"
-		enter_button.add_theme_font_size_override("font_size", 20 if pc > 0.0 else 26)
+		enter_button.text = "Enter %s" % _num(pc) if pc > 0.0 else "Enter"
+		enter_button.icon = HONEY_ICON if pc > 0.0 else null
 	var want_card := card_time > 0.0 or _preview_kind() != ""
 	hive_card.visible = want_card and h != null and not (hive_view.visible or shop_view.visible or words_view.visible)
 	var busy := hive_view.visible or shop_view.visible or words_view.visible or overlay.visible

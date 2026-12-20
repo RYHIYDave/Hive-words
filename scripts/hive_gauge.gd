@@ -147,7 +147,7 @@ func _draw() -> void:
 	var cap_h: float = hive.cap()
 	var frac := clampf(hive.honey / maxf(cap_h, 1.0), 0.0, 1.0)
 	var bar := Rect2(LABEL_W, y + 4, size.x - LABEL_W, 14)
-	draw_string(font, Vector2(0, y + 16), "Honey", HORIZONTAL_ALIGNMENT_LEFT, LABEL_W, 15, Color(1, 0.95, 0.82))
+	draw_texture_rect(preload("res://art/ui/honey.png"), Rect2(Vector2(LABEL_W - 26, y + 1), Vector2(20, 20)), false)
 	draw_rect(bar, Color(0, 0, 0, 0.35))
 	draw_rect(Rect2(bar.position, Vector2(bar.size.x * frac, bar.size.y)), HONEY)
 	draw_rect(bar, Color(1, 0.9, 0.6, 0.6), false, 1.0)
