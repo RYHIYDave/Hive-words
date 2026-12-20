@@ -1199,7 +1199,7 @@ func _submit() -> void:
 	if r["ok"]:
 		var cost := _word_cost(w)
 		if cost > _spare_honey() + 0.001:
-			result_label.text = "%s: needs %s honey to raise. Start the day so the bees can forage." % [w, _num(cost)]
+			result_label.text = "%s: need %s honey" % [w, _num(cost)]
 			tip("broke", [L.OUT_OF_HONEY])
 			sfx.play("bad")
 			_refresh_word()
@@ -1260,7 +1260,7 @@ func _submit() -> void:
 		drones += 1
 		msg += "  +1 drone (repeated letter)"
 		_try_mate()
-	result_label.text = msg.strip_edges()
+	result_label.text = ""
 	_tut_event("word")
 	if build_words >= 3 and wave_index == 0 and phase == "build":
 		tip("release", [L.RELEASE_PROMPT])
@@ -1360,6 +1360,7 @@ func _build(kind: String, w: String) -> String:
 			return ""
 		"flower":
 			pending_flowers += 1
+			_point_meadow(h)
 			return label + "a flower to plant! Tap an open spot in the meadow."
 		"propolis":
 			h.sealed = true
@@ -1934,7 +1935,8 @@ func _unhandled_input(ev: InputEvent) -> void:
 		var f: Node2D = field.plant_flower(fp)
 		sfx.play("comb")
 		_unlock(f.kind)
-		result_label.text = "Planted %s. More nectar close to home." % String(f.kind).replace("_", " ")
+		if pending_flowers == 0:
+			pointer.point_at(Rect2())
 		tip("planted", [L.PLANTED])
 		return
 	for i in FieldScript.SLOTS.size():
@@ -2312,3 +2314,13 @@ func _process(delta: float) -> void:
 		go_button.modulate = Color(1, 1, 1).lerp(Color(1.25, 1.1, 0.7), (sin(Time.get_ticks_msec() / 220.0) * 0.5 + 0.5)) if broke else Color.WHITE
 	elif go_button:
 		go_button.modulate = Color.WHITE
+
+
+## Arrow at an open patch of meadow near the hive, for planting a flower.
+func _point_meadow(h: Node2D) -> void:
+	for off in [Vector2(130, 40), Vector2(-130, 40), Vector2(0, 120), Vector2(130, -60), Vector2(-130, -60)]:
+		var fp: Vector2 = h.position + off
+		if field.can_plant(fp):
+			var at: Vector2 = field.position + fp
+			pointer.point_at(Rect2(at - Vector2(30, 30), Vector2(60, 60)))
+			return
