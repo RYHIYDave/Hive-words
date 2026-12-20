@@ -424,6 +424,7 @@ func _process(delta: float) -> void:
 		f.regrow(delta)
 	_rehatch(delta)
 	_traps(delta)
+	_defenses()
 	if varroa_active:
 		varroa_timer -= delta
 		if varroa_timer <= 0.0:
@@ -434,6 +435,33 @@ func _process(delta: float) -> void:
 	if not hold_spawns and spawn_queue.is_empty() and enemies.is_empty() and wave_clock >= day_length:
 		wave_active = false
 		event.emit("wave_cleared", {})
+
+
+## Alarm calls and heat balls wait at their hive until an attacker comes close.
+func _defenses() -> void:
+	for h in alive_hives():
+		if h.alarm <= 0 and h.heatballs <= 0:
+			continue
+		var near: Array = enemies.filter(func(e): return is_instance_valid(e) and not e.dead \
+			and e.position.distance_to(h.position) < D.ALARM_RANGE)
+		if near.is_empty():
+			continue
+		if h.alarm > 0:
+			var stings: int = h.alarm
+			h.alarm = 0
+			float_text(h.position + Vector2(0, -110), "ALARM CALL!", Color(1, 0.85, 0.3), 28)
+			event.emit("alarm", {"hive": h})
+			for e in near:
+				e.hit(D.SOLDIER_STING * stings)
+		elif h.heatballs > 0:
+			h.heatballs -= 1
+			var e: Node2D = near[0]
+			for o in near:
+				if o.position.distance_to(h.position) < e.position.distance_to(h.position):
+					e = o
+			float_text(e.position + Vector2(0, -40), "HEAT BALL!", Color(1, 0.5, 0.2), 28)
+			event.emit("heatball", {"hive": h})
+			e.hit(D.HEATBALL_BOSS if e.is_boss() else e.hp + 1.0)
 
 
 func _rehatch(delta: float) -> void:

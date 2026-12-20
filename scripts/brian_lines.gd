@@ -25,7 +25,9 @@ const FIRST_KIND := {
 	"soldier": ["Five letters gets you a [b]guard bee[/b] right now, an older girl straight to the door. No such thing as a soldier bee, they're all workers. The older girls take guard duty at the entrance. She stings once and that's it for her. Don't waste 'em.", "stern"],
 	"nurse": ["Five letters raises a [b]nurse bee[/b]. Youngest workers in the hive, and they feed the babies in the brood frames. More nurses, more guards hatchin' back after a fight.", "warm"],
 	"flower": ["Seven letters plants a [b]flower[/b]. Real honey plants, mind you. Tap an open patch of meadow. Closer nectar, shorter trips, more honey.", "nostalgic"],
-	"tower": ["Eight letters or more? Well, well. That's a [b]Wax Cannon[/b]. Spell more long words and it gets meaner. Like me.", "mischief"],
+	"propolis": ["Eight letters! The girls are gluin' the door down to a slit with [b]propolis[/b], tree resin and wax. No thief's gettin' in today.", "proud"],
+	"alarm": ["Nine letters or more primes an [b]alarm call[/b]. Next critter that comes close, the guards fan alarm scent and every bee in the box goes after it. Ten letters, bigger mob.", "mischief"],
+	"heatball": ["Eleven letters?! Now that's somethin'. The bees'll mob the next attacker in a [b]heat ball[/b] and shiver till it cooks. Real thing. I've seen it.", "excited"],
 	"queen": ["A [b]pangram[/b]! The nurses are packin' a cell with [b]royal jelly[/b]. Any girl fed nothin' but that grows up a [b]queen[/b]. By mornin' it's capped, then we [b]split[/b] the hive.", "excited"],
 }
 
@@ -51,7 +53,7 @@ const FIRST_ENEMY := {
 	"ant": ["[b]Ants[/b]. They'll march in, grab honey, and run. Sting 'em before they reach the edge and you get the honey back.", "suspicious"],
 	"raccoon": ["A [b]raccoon[/b]. Clever little bandit. Grabs a big pawful of honey and runs. Don't let it get away.", "surprised"],
 	"opossum": ["[b]Opossum[/b]. Slow as molasses, but it'll sit by the hive and eat till it's gone. Keep guards comin'.", "sigh"],
-	"bear": ["Told ya. [b]BEAR[/b]. She eats honey AND smashes boxes. Every guard, every cannon, every word you got. Now!", "alarmed"],
+	"bear": ["Told ya. [b]BEAR[/b]. She eats honey AND smashes boxes. Every guard, every alarm call, every word you got. Now!", "alarmed"],
 }
 
 const FIRST_STEAL := ["Hey! That's OUR honey! Guard bees stop thieves best. Five letters puts a guard on the door right now.", "angry"]
@@ -91,3 +93,5 @@ const LOSE := ["Hmph. Bees don't quit, and neither do beekeepers. Dust yourself 
 const HARVEST := ["Now that's capped honey. Wax caps mean it's dry enough to keep. Take what they can spare, and sell it. Never take their last frame, though. They gotta eat too.", "proud"]
 const HONEY_BOUND := ["Hive's [b]honey-bound[/b]. Every cell's full of honey, so the queen's got nowhere to lay. Open her up and [b]harvest[/b] a capped frame. Look for the jar.", "exasperated"]
 const BEETLES := ["See that bug over the hive? [b]Small hive beetles[/b]. Their grubs slime the honey till it runs out the door. Open up, find the frame, squash 'em.", "angry"]
+const ALARM_FIRED := ["Smell that? Bananas. That's [b]alarm pheromone[/b]. One guard calls it and the whole hive comes boilin' out.", "laughing"]
+const HEAT_FIRED := ["Ha! [b]Heat ball![/b] They wrap it up and shiver till it's hotter than it can stand. Cooked.", "laughing"]

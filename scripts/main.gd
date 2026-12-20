@@ -39,14 +39,14 @@ const RULES := (
 	+ "4 letters: [b]forager[/b] (a worker who fetches nectar and makes honey)\n"
 	+ "5 letters: a [b]guard bee[/b] right now (stings one predator, then dies)\n"
 	+ "6 letters: [b]wax comb[/b] on an empty frame, for when the frames fill up\n"
-	+ "7 letters: a [b]flower[/b] to plant.  8+ letters: [b]Wax Cannon[/b]\n"
+	+ "7 letters: a [b]flower[/b] to plant. 8: a [b]propolis seal[/b] (no thieves today). 9-10: an [b]alarm call[/b]. 11+: a [b]heat ball[/b]\n"
 	+ "Pangram (all 7 letters): a new [b]queen[/b]. Tap an empty stand to split the hive: she moves in with frames of brood and honey from the selected hive. Words with a repeated letter raise [b]drones[/b]: she mates with up to 3 of them, and the more she meets, the faster she lays.\n\n"
 	+ "Honey is your health [i]and[/i] your money. Lose every hive and the run is over. Survive 10 waves and the black bear to win.\n\n"
 	+ "Tap a hive to choose where new bees go. Tap it again to open it and set frames to brood or honey. At dawn the [b]Shop[/b] sells honey and buys boxes, medicine and gear."
 )
 const KIND_LABEL := {
 	"comb": "Wax comb", "worker": "Forager bee", "soldier": "Guard bee", "flower": "Flower",
-	"tower": "Wax Cannon", "queen": "Queen", "nurse": "Nurse bee", "young": "Young bee",
+	"propolis": "Propolis seal", "alarm": "Alarm call", "heatball": "Heat ball", "queen": "Queen", "nurse": "Nurse bee", "young": "Young bee",
 }
 
 var rng := RandomNumberGenerator.new()
@@ -743,6 +743,8 @@ func _start_dawn() -> void:
 	dawn_left = D.DAWN_TIME
 	_grow_young()
 	_age_queen_cells()
+	for h in field.alive_hives():
+		h.sealed = false   # bees chew the propolis slit open again overnight
 	if wave_index + 1 >= D.BEETLE_DAY:
 		for h in field.alive_hives():
 			if h.beetle_frames().is_empty() and randf() < D.BEETLE_CHANCE and h.add_beetles():
@@ -1167,11 +1169,20 @@ func _build(kind: String, w: String) -> String:
 			pending_flowers += 1
 			toast("Tap the meadow to plant your flower.", 2.5)
 			return label + "a flower to plant! Tap an open spot in the meadow."
-		"tower":
-			var t: Dictionary = field.add_tower(h)
-			field.float_text(h.position + Vector2(0, -70), "Wax Cannon!", Color(1, 0.9, 0.5), 26)
-			if t["new"]:
-				return ""
+		"propolis":
+			h.sealed = true
+			_unlock("propolis")
+			field.float_text(h.position + Vector2(0, -80), "Sealed with propolis!", Color(0.95, 0.7, 0.35), 24)
+			return ""
+		"alarm":
+			h.alarm = maxi(h.alarm, int(D.ALARM_STINGS.get(w.length(), 4)))
+			_unlock("alarm")
+			field.float_text(h.position + Vector2(0, -80), "Alarm call ready!", Color(1, 0.85, 0.3), 24)
+			return ""
+		"heatball":
+			h.heatballs += 1
+			_unlock("heatball")
+			field.float_text(h.position + Vector2(0, -80), "Heat ball ready!", Color(1, 0.55, 0.2), 24)
 			return ""
 		"queen":
 			# Royal jelly: the bees start raising a queen in a cell on a brood frame.
@@ -1245,8 +1256,8 @@ func _try_mate() -> String:
 		queens -= 1
 		var h: Node2D = field.selected_hive()
 		if h:
-			field.add_tower(h)
-		return "No room for a new hive, so she builds a Wax Cannon."
+			h.heatballs += 1
+		return "No room for a new hive, so her bees stand ready to heat-ball an attacker."
 	queens -= 1
 	field.swarm_ready = true
 	tip("swarm", [L.SWARM_READY])
@@ -1721,6 +1732,10 @@ func _on_field_event(kind: String, data: Dictionary) -> void:
 		"honey_stolen":
 			tip("first_steal", [L.FIRST_STEAL])
 			_goal_progress("nosteal", 0)
+		"alarm":
+			tip("alarm_fired", [L.ALARM_FIRED])
+		"heatball":
+			tip("heat_fired", [L.HEAT_FIRED])
 		"varroa_arrived":
 			tip("varroa", L.VARROA, true)
 			_unlock("varroa")
@@ -1840,12 +1855,18 @@ func _refresh() -> void:
 			"young": [h.young + h.nurses, h.young + h.nurses + maxi(h.soldier_cap() - h.soldier_target - h.young, 0)],
 		}, pk)
 		var t := "[center]Hive %d" % (h.slot_index + 1)
-		var what := {"flower": "+1 flower to plant", "tower": "+1 Wax Cannon", "queen": "royal jelly: a queen cell"}
+		var what := {"flower": "+1 flower to plant", "propolis": "propolis: thieves can't get in today",
+			"alarm": "alarm call: every bee hits the next attacker", "heatball": "heat ball: cooks the next attacker",
+			"queen": "royal jelly: a queen cell"}
 		if what.has(pk):
 			t += "\n" + GOLD + what[pk] + END
 		var extra: Array = []
-		if field.towers_of(h).size() > 0:
-			extra.append("Cannons %d" % field.towers_of(h).size())
+		if h.sealed:
+			extra.append("Sealed")
+		if h.alarm > 0:
+			extra.append("Alarm ready")
+		if h.heatballs > 0:
+			extra.append("Heat ball x%d" % h.heatballs)
 		if drones > 0:
 			extra.append("Drones %d" % drones)
 		if queens > 0:

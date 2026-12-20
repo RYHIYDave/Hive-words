@@ -117,6 +117,11 @@ func _thief(delta: float) -> void:
 		_move_to(target_hive.position, delta)
 		return
 	var want: float = stats["steal"]
+	if target_hive.sealed:
+		# Propolis has the entrance glued down to a slit: nothing to grab.
+		state = "flee"
+		flee_to = field.nearest_edge(position)
+		return
 	if kind == "ant" and target_hive.upgrades.has("ant_moat"):
 		# The moat stops them at the hive legs: they give up and leave.
 		state = "flee"

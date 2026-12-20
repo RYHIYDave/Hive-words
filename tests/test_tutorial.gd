@@ -83,5 +83,17 @@ func _init() -> void:
 	main._on_frame_action(bf[0], bf[1], "beetles")
 	expect(hh.beetle_frames().is_empty(), "squashed")
 	main._close_hive()
+	# Long-word defenses fire when an attacker comes near the hive.
+	var dh: Node2D = main.field.hives[0]
+	main.field._spawn("raccoon", "left", dh.position + Vector2(60, 0))
+	dh.alarm = 4
+	main.field._defenses()
+	expect(dh.alarm == 0, "the alarm call fires at a nearby raccoon")
+	expect(main.field.enemies.all(func(e): return not is_instance_valid(e) or e.dead), "4 stings each drop a raccoon")
+	main.field._spawn("opossum", "left", dh.position + Vector2(60, 0))
+	dh.heatballs = 1
+	main.field._defenses()
+	expect(dh.heatballs == 0, "a heat ball cooks the opossum")
+	dh.sealed = true
 	print("%d failures" % fails)
 	quit(1 if fails > 0 else 0)
