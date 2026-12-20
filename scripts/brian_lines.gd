@@ -8,7 +8,7 @@ extends RefCounted
 const INTRO := [
 	["Heard you wanted to get into beekeepin'.", "skeptical"],
 	["Name's [b]Brian[/b]. Here. Your first hive.", "proud"],
-	["Took me all spring to raise these girls. Keepin' bees alive is hard work. Don't make me regret it.", "stern"],
+	["Took me all spring to raise these girls. Keepin' bees alive is hard work. Don't make me regret this.", "stern"],
 ]
 
 
@@ -25,7 +25,7 @@ const FIRST_KIND := {
 	"young": ["A new bee. Guards the door tomorrow.", "teaching"],
 	"soldier": ["A guard, straight to the door.", "stern"],
 	"nurse": ["A nurse bee.", "warm"],
-	"flower": ["Tap the meadow. Plant it.", "nostalgic"],
+	"flower": ["Tap the meadow. Plant your flower.", "nostalgic"],
 	"propolis": ["Door's glued to a slit. No thieves today.", "proud"],
 	"alarm": ["Alarm's primed for the next critter.", "mischief"],
 	"heatball": ["Heat ball's ready! Watch.", "excited"],
@@ -40,9 +40,9 @@ const TUT_SPELL := "Tap the glowin' letters. This one's on me."
 
 const TUT_SOLDIER := "Good! Now a longer one."
 
-const TUT_HIVE := "Tap your hive any time to see its honey, bees and frames. Five letters get you a guard right away. Six draws new comb, once the frames fill up. The girls are already out foragin'. [b]Tap your hive twice[/b] to open it up and have a look inside."
+const TUT_HIVE := "Tap your hive any time to see its honey, bees and frames. Five letters get you a guard right away. Six draws new comb, once the frames fill up. The girls are already out foragin'. [b]Tap your hive twice[/b] to look inside."
 const TUT_INHIVE := "Tap a box to pull out a frame. Brown tacks are brood, gold tacks are honey. Close the hive when you've had your look."
-const TUT_DAY := "See a red [b]![/b] at the edge? Trouble's comin' from there. Guards handle it, you keep spellin'. Seven letters plants a flower. That's the whole job. Go on."
+const TUT_DAY := "See a red [b]![/b] at the edge? Trouble's comin' from there. Guards handle the critters, you keep spellin'. Seven letters plants a flower. That's the whole job. Go on."
 
 const COMBO := ["Quick words in a row make a [b]combo[/b]. Bees love a hustler. Every combo word gives honey back.", "thumbsup"]
 
@@ -55,8 +55,8 @@ const OUT_OF_HONEY := ["Pantry's bare. Bees don't fly in the dark and they don't
 const FIRST_ENEMY := {
 	"yellowjacket": ["Yellowjacket! Watch the guards.", "angry"],
 	"ant": ["Ants! Sting 'em before they get away.", "suspicious"],
-	"raccoon": ["Raccoon! Don't let it get away.", "surprised"],
-	"opossum": ["Opossum. It'll sit and eat. Keep guards comin'.", "sigh"],
+	"raccoon": ["Raccoon! Don't let that raccoon get away.", "surprised"],
+	"opossum": ["Opossum. That one'll sit and eat. Keep guards comin'.", "sigh"],
 	"bear": ["BEAR! Everything you got!", "alarmed"],
 }
 
@@ -78,7 +78,7 @@ const VARROA := [
 
 
 const HIVE_OPEN := [
-	["Easy, easy. Open it slow. This here's a [b]Langstroth hive[/b]: boxes stacked up, frames hangin' inside like files in a drawer.", "stern"],
+	["Easy, easy. Open the hive slow. This here's a [b]Langstroth hive[/b]: boxes stacked up, frames hangin' inside like files in a drawer.", "stern"],
 	["The bottom boxes are [b]deeps[/b]. That's where the [b]brood[/b] is, baby bees. The bees decide what goes where, not you.", "teaching"],
 	["Real bees keep brood in the middle and honey around the edges and on top. Smart. Smarter than some beekeepers I know.", "chuckle"],
 ]
@@ -114,7 +114,7 @@ const HONEY_BOUND := ["Honey-bound. Open up, pull a full frame.", "exasperated"]
 const BEETLES := ["Beetles! Open up and squash 'em.", "angry"]
 
 const ALARM_FIRED := ["Smell that? Bananas. That's [b]alarm pheromone[/b]. One guard calls it and the whole hive comes boilin' out.", "laughing"]
-const HEAT_FIRED := ["Ha! [b]Heat ball![/b] They wrap it up and shiver till it's hotter than it can stand. Cooked.", "laughing"]
+const HEAT_FIRED := ["Ha! [b]Heat ball![/b] They wrap that critter up and shiver till the critter cooks. Cooked.", "laughing"]
 
 
 # The walkthrough ends after two words; everything else comes one idea a day.
@@ -123,7 +123,7 @@ const TUT_DONE := ["That's the job. Keep spellin'.", "warm"]
 # Taught at dawn on the day each idea first matters (David: one length at a time).
 const DAY_TIPS := {}   # gone: Brian shows things when they happen instead
 
-const HIVE_ROOM := ["Full up. Tap it twice.", "pointing"]
+const HIVE_ROOM := ["Full up. Tap the hive twice.", "pointing"]
 
 const STARVED := ["Some starved. Keep honey for 'em.", "sad"]
 

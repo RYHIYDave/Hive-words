@@ -96,7 +96,7 @@ func _ready() -> void:
 	super_button = _button(Vector2(370, by), Vector2(306, 70), func(): add_box.emit("super"))
 	use_button = _button(Vector2(44, by), Vector2(306, 70), func(): frame_tapped.emit(held.x, held.y))
 	back_button = _button(Vector2(370, by), Vector2(306, 70), func(): model.put_back())
-	back_button.text = "Put it back"
+	back_button.text = "Put the frame back"
 	done_button = _button(Vector2(170, by + 86), Vector2(380, 66), func(): closed.emit())
 	done_button.text = "Close the hive"
 	action_button = _button(Vector2(170, by + 86), Vector2(380, 66), _on_action)
@@ -189,9 +189,9 @@ func refresh() -> void:
 		if not pulled_once:
 			hint.text = "Slide along the tabs to pull a frame."
 		elif held.x >= 0 and not turned_once:
-			hint.text = "Drag it to see the other side"
+			hint.text = "Drag the frame to see the other side"
 		elif held.x >= 0 and not moved_once:
-			hint.text = "Drag its tab to move it"
+			hint.text = "Drag a tab to move the frame"
 		else:
 			hint.text = ""
 	deep_button.text = "Buy a deep in the shop" if hive.can_add("deep") else "Deeps full"
@@ -207,7 +207,7 @@ func refresh() -> void:
 			"split": action_button.text = "Split with this queen"
 			"beetles": action_button.text = "Squash the beetles %d" % int(D.BEETLE_COST)
 			"mites": action_button.text = "Mite check %d" % int(D.MITE_CHECK_COST)
-			"harvest": action_button.text = "Harvest it (+$%d)" % harvest_cash()
+			"harvest": action_button.text = "Harvest the frame (+$%d)" % harvest_cash()
 		action_button.icon = HONEY_ICON if action in ["beetles", "mites"] else null
 		_show_hold_buttons(true)
 	queue_redraw()
@@ -662,7 +662,7 @@ func _draw_turn_hint() -> void:
 		var tip := c + Vector2(0, -150) + Vector2(cos(tip_ang), sin(tip_ang)) * 250.0
 		var dir: Vector2 = Vector2(-sin(tip_ang), cos(tip_ang)) * -sd
 		o.draw_colored_polygon(PackedVector2Array([tip + dir * 26.0, tip + dir.orthogonal() * 16.0, tip - dir.orthogonal() * 16.0]), col)
-	var label := "Drag to turn it"
+	var label := "Drag to turn the frame"
 	var fs := 30
 	var w := font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x + 36
 	var r := Rect2(c.x - w / 2, c.y + 150, w, 52)

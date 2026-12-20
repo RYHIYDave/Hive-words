@@ -31,8 +31,8 @@ const QUIPS := {
 	"short": ["Too short. Bees need at least 3 letters.", "Three letters minimum, little buzzer."],
 	"center": ["Every word needs the center letter.", "Missing the golden middle letter!"],
 	"letters": ["Only the letters on the comb, please.", "That letter isn't in this hive."],
-	"unknown": ["Not a word, but a lovely sound.", "The bees have never heard of it.", "Bzzt. Not in our dictionary.", "Creative! Sadly, not a word."],
-	"used": ["Already used this wave. It comes back next wave.", "You spelled that one already this wave."],
+	"unknown": ["Not a word, but a lovely sound.", "The bees have never heard that one.", "Bzzt. Not in our dictionary.", "Creative! Sadly, not a word."],
+	"used": ["Already used today. That word comes back tomorrow.", "You spelled that one already this wave."],
 }
 const RULES := (
 	"[b]Spell words to grow your colony.[/b] Every word must use the [color=#c77800]center letter[/color] and be 3+ letters long.\n\n"
@@ -43,7 +43,7 @@ const RULES := (
 	+ "7 letters: a [b]flower[/b] to plant. 8: a [b]propolis seal[/b] (no thieves today). 9-10: an [b]alarm call[/b]. 11+: a [b]heat ball[/b]\n"
 	+ "Pangram (all 7 letters): a new [b]queen[/b]. Tap an empty stand to split the hive: she moves in with frames of brood and honey from the selected hive. Words with a repeated letter raise [b]drones[/b]: she mates with up to 3 of them, and the more she meets, the faster she lays.\n\n"
 	+ "Your [b]bees[/b] are the hive's health: attackers kill bees, and a hive with no bees is lost. [b]Honey[/b] is their food (they eat every night) and your money. Lose every hive and the run is over. Survive 10 waves and the black bear to win.\n\n"
-	+ "Tap a hive to choose where new bees go. Tap it again to open it and look at the frames. At dawn the [b]Shop[/b] sells honey and buys boxes, medicine and gear."
+	+ "Tap a hive to choose where new bees go. Tap the hive again to look inside. At dawn the [b]Shop[/b] sells honey and buys boxes, medicine and gear."
 )
 const KIND_LABEL := {
 	"comb": "Wax comb", "worker": "Forager bee", "soldier": "Guard bee", "flower": "Flower",
@@ -1421,7 +1421,7 @@ func _age_queen_cells() -> void:
 	for h in field.alive_hives():
 		match h.age_queen_cells():
 			"capped":
-				alert("Queen cell capped in Hive %d! Split it today." % (h.slot_index + 1), "info", 4.5)
+				alert("Queen cell capped in Hive %d! Split the hive today." % (h.slot_index + 1), "info", 4.5)
 				tip("qcell_capped", [L.QCELL_CAPPED])
 				_point_hive(h)
 			"swarm":
@@ -1450,7 +1450,7 @@ const LEARN := {
 	"worker": "4 letters: a forager. She brings back nectar",
 	"soldier": "5 letters: a guard. She stings critters",
 	"comb": "6 letters: new comb. Room for honey and brood",
-	"flower": "7 letters: a flower. Tap the meadow to plant it",
+	"flower": "7 letters: a flower. Tap the meadow to plant the flower",
 	"propolis": "8 letters: propolis. No thieves today",
 	"alarm": "9-10 letters: alarm call. Stings the next critter",
 	"heatball": "11+ letters: heat ball. Cooks the next critter",
@@ -1660,7 +1660,7 @@ func _open_hive() -> void:
 	if h == null:
 		return
 	if not _calm():
-		toast("Never open a hive mid-attack. Wait till it's quiet.", 2.0)
+		toast("Never open a hive mid-attack. Wait till the critters are gone.", 2.0)
 		return
 	hive_view.open(h, "Hive %d" % (h.slot_index + 1), {
 		"workers": field.bees_of(h, "worker"), "soldiers": field.bees_of(h, "soldier"),
