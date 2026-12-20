@@ -137,6 +137,7 @@ var overlay_alt: Button
 var flash_rect: ColorRect
 # First-run walkthrough: "" when off, else spell, soldier, hive, inhive, start, day.
 var tut_step := ""
+var pointer_was := false
 var pointer: Control
 var hive_view: Control
 
@@ -581,7 +582,15 @@ func _tut_event(ev: String) -> void:
 		["spell", "word"]:
 			_tutorial("soldier")
 		["soldier", "word"]:
-			_tutorial("hive")
+			# Done for day 1. The hive, defense and longer words come later,
+			# when they matter (David: too much, too fast).
+			tut_step = ""
+			field.hold_spawns = false
+			pointer.point_at(Rect2())
+			for id in ["tutorial", "kind_young", "kind_worker", "release", "dawn_timer", "hive_open"]:
+				tips_seen[id] = true
+			_save_tips()
+			brian.say([L.TUT_DONE], true)
 		["hive", "open"]:
 			_tutorial("inhive")
 		["inhive", "close"]:
@@ -770,6 +779,9 @@ func _start_dawn() -> void:
 				alert("Hive beetles in Hive %d!" % (h.slot_index + 1), "danger", 4.0)
 				tip("beetles", [L.BEETLES])
 	tip("dawn_timer", [L.DAWN_TIMER])
+	var day := wave_index + 1
+	if L.DAY_TIPS.has(day):
+		tip("day_tip_%d" % day, [L.DAY_TIPS[day]], true)
 	_set_light(DAWN)
 	_pick_goals()
 	_preview_wave()
@@ -784,6 +796,8 @@ func _pick_goals() -> void:
 	var ids: Array = GOAL_POOL.duplicate()
 	ids.shuffle()
 	var day := wave_index + 1
+	if D.WAVES[wave_index]["groups"].is_empty():
+		ids = ids.filter(func(i): return i not in ["kills", "nosteal"])
 	for id in ids.slice(0, 3):
 		match id:
 			"words":
@@ -1389,22 +1403,21 @@ func _open_hive() -> void:
 	hive_view.open(h, "Hive %d" % (h.slot_index + 1), {
 		"workers": field.bees_of(h, "worker"), "soldiers": field.bees_of(h, "soldier"),
 		"nurses": h.nurses, "drones": drones})
-	# Brian shrinks to a strip under the hive panel so he never covers it.
-	brian.set_compact(true)
-	brian.position.y = 1280.0 - 107.0
+	# Brian steps out while the hive is open, so nothing covers it (David).
+	brian.set_hold(true)
+	pointer_was = pointer.visible
+	pointer.visible = false
 	sfx.play("tap")
 	_unlock("langstroth")
 	if tut_step == "hive":
 		_tut_event("open")
-	else:
-		tip("hive_open", L.HIVE_OPEN, true)
 	_refresh()
 
 
 func _close_hive() -> void:
 	hive_view.visible = false
-	brian.set_compact(false)
-	brian.position.y = FIELD_Y + FieldScript.SIZE.y - 186
+	brian.set_hold(false)
+	pointer.visible = pointer_was and tut_step != ""
 	_refresh()
 	_tut_event("close")
 
@@ -1960,6 +1973,7 @@ func _process(delta: float) -> void:
 			var bound: bool = h.honey_bound()
 			if bound and not bound_seen.get(h, false):
 				alert("Hive %d's frames are full! Harvest or add comb." % (h.slot_index + 1), "info", 4.0)
+				tip("hive_room", [L.HIVE_ROOM], true)
 			bound_seen[h] = bound
 		# Small hive beetle larvae spoil honey through the day.
 		if not field.hold_spawns:

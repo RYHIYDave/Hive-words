@@ -95,3 +95,15 @@ const HONEY_BOUND := ["Hive's [b]honey-bound[/b]. Every cell's full of honey, so
 const BEETLES := ["See that bug over the hive? [b]Small hive beetles[/b]. Their grubs slime the honey till it runs out the door. Open up, find the frame, squash 'em.", "angry"]
 const ALARM_FIRED := ["Smell that? Bananas. That's [b]alarm pheromone[/b]. One guard calls it and the whole hive comes boilin' out.", "laughing"]
 const HEAT_FIRED := ["Ha! [b]Heat ball![/b] They wrap it up and shiver till it's hotter than it can stand. Cooked.", "laughing"]
+
+
+# The walkthrough ends after two words; everything else comes one idea a day.
+const TUT_DONE := ["Good. That's the job: spell words, grow the colony. Nothin' coming today, so take your time and find all you can.", "warm"]
+# Taught at dawn on the day each idea first matters (David: one length at a time).
+const DAY_TIPS := {
+	2: ["Critters today. A red [b]![/b] at the edge means trouble's coming. Guards meet 'em at the door. Yesterday's new bees stand guard now, and [b]five letters[/b] makes a guard on the spot.", "determined"],
+	3: ["[b]Six letters[/b] draws fresh comb, for when the frames fill up.", "teaching"],
+	4: ["[b]Seven letters[/b] plants a flower. More flowers, more nectar.", "pleased"],
+	5: ["Long words are rare but they pay. [b]Eight[/b] seals the hive with propolis. [b]Nine or ten[/b] sounds the alarm. [b]Eleven[/b] rolls a heat ball.", "sly"],
+}
+const HIVE_ROOM := ["Hive's full up. [b]Tap it twice[/b] to open it. Slide along the tabs, pull a honey frame and harvest it. Or spell six letters for fresh comb.", "pointing"]

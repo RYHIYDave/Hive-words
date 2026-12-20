@@ -103,6 +103,9 @@ func reset_run() -> void:
 	for f in flowers:
 		f.nectar = f.MAX_NECTAR
 	found_hive(0, D.START_HONEY, D.START_DRAWN)
+	for role in D.START_BEES:
+		for i in D.START_BEES[role]:
+			spawn_bee(hives[0], role)
 	select_hive(hives[0])
 
 

@@ -31,18 +31,15 @@ func _init() -> void:
 	expect(w3.length() >= 3, "has an example word")
 	_spell(main, w3)
 	expect(main.tut_step == "soldier", "word -> soldier step, got " + main.tut_step)
-	_spell(main, main._example(4))
-	expect(main.tut_step == "hive", "word -> hive step")
-	main._open_hive()
-	expect(main.tut_step == "inhive", "open -> inhive")
 	expect(main.phase == "wave", "the day is already running")
-	expect(main.field.hold_spawns, "no attackers during the walkthrough")
+	expect(main.field.hold_spawns, "the sun waits during the walkthrough")
 	var clock: float = main.field.wave_clock
 	await create_timer(0.3).timeout
 	expect(main.field.wave_clock == clock, "the sun waits during the walkthrough")
-	main._close_hive()
-	expect(main.tut_step == "", "closing the hive ends the walkthrough")
-	expect(not main.field.hold_spawns, "attackers come once it's done")
+	_spell(main, main._example(4))
+	expect(main.tut_step == "", "two words end the walkthrough")
+	expect(not main.field.hold_spawns, "the day runs once it's done")
+	expect(main.field.spawn_queue.is_empty(), "no critters on day 1")
 	expect(main.tips_seen.has("tutorial"), "walkthrough remembered")
 	# Queen cell -> split: open the hive, tap the capped-cell frame, pick a stand.
 	var h: Node2D = main.field.hives[0]

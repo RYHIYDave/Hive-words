@@ -7,6 +7,7 @@ var main: Node
 var frames := 0
 var waves_seen := 0
 var last_phase := ""
+var word_clock := 0.0
 
 
 func _init() -> void:
@@ -75,7 +76,15 @@ func _tick() -> void:
 		_plant()
 		main._start_wave()
 		waves_seen += 1
-	if main.phase == "wave" and frames % 90 == 0:
+	var pace := float(OS.get_environment("SMOKE_PACE")) if OS.get_environment("SMOKE_PACE") != "" else 0.0
+	if pace > 0.0 and main.phase == "wave":
+		# Human pace: one word every `pace` seconds of game time.
+		word_clock += main.get_process_delta_time()
+		if word_clock >= pace:
+			word_clock -= pace
+			_spell(1)
+			_plant()
+	elif main.phase == "wave" and frames % 90 == 0:
 		# Keep spelling through the day, like a player would.
 		_spell(int(OS.get_environment("SMOKE_DAY_WORDS")) if OS.get_environment("SMOKE_DAY_WORDS") != "" else 1)
 		_plant()

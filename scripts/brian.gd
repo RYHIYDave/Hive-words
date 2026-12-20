@@ -35,6 +35,13 @@ var face := "grumpy"
 
 
 var compact := false
+var hold := false   # hidden while a full-screen panel (the hive) is open; lines wait
+
+
+## Hide Brian while a panel is open; anything he has to say waits till it closes.
+func set_hold(on: bool) -> void:
+	hold = on
+	visible = showing and not on
 
 
 ## A short strip version (smaller face, smaller text) for when the hive is
@@ -130,7 +137,7 @@ func _next() -> void:
 	label.visible_ratio = 0.0
 	talk = 0.0
 	showing = true
-	visible = true
+	visible = not hold
 	hint.text = "tap to continue" if queue.size() > 0 else "tap to close"
 
 
