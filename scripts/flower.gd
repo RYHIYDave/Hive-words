@@ -27,9 +27,28 @@ func regrow(delta: float) -> void:
 	nectar = minf(nectar + REGEN * delta, MAX_NECTAR)
 
 
+# Per-plant variation (David 17:12: flowers shouldn't all look the same).
+# Picked from the position, so a plant looks the same after a reload.
+var clump: Array = []   # [offset, size, flip, height] for each stem in the clump
+
+
 func _ready() -> void:
 	seed_value = int(position.x * 13.0 + position.y * 7.0)
 	sway = float(seed_value % 100) / 10.0
+	var r := RandomNumberGenerator.new()
+	r.seed = absi(seed_value) + 7
+	var n := 1 if kind == "apple_tree" else r.randi_range(1, 3)
+	for i in n:
+		var off := Vector2.ZERO if i == 0 else Vector2(r.randf_range(-15, 15), r.randf_range(-5, 6))
+		var big := r.randf_range(0.8, 1.15) if kind != "apple_tree" else r.randf_range(0.85, 1.1)
+		if i > 0:
+			big *= 0.8
+		clump.append([off, big, -1.0 if r.randf() < 0.5 else 1.0, r.randf_range(0.85, 1.2)])
+	# A slight shift in color, so no two patches match exactly.
+	var t := r.randf_range(-0.07, 0.07)
+	modulate = Color(1.0 + t, 1.0 + r.randf_range(-0.05, 0.05), 1.0 - t, 1.0)
+	# Back stems first, so the front one draws on top.
+	clump.sort_custom(func(x, y): return x[0].y < y[0].y)
 
 
 func _process(delta: float) -> void:
@@ -49,13 +68,27 @@ func _dull(c: Color) -> Color:
 func _draw() -> void:
 	# Shadow follows the sun, like the hive's.
 	IsoScript.cast_shadow(self, Vector2(0, 20), 28 if kind == "apple_tree" else 18, 80.0 if kind == "apple_tree" else 40.0, 0.26)
-	match kind:
-		"dandelion": _draw_dandelion()
-		"goldenrod": _draw_goldenrod()
-		"clover": _draw_clover()
-		"star_thistle": _draw_star_thistle()
-		"purple_deadnettle": _draw_deadnettle()
-		"apple_tree": _draw_apple_tree()
+	if clump.is_empty():
+		clump = [[Vector2.ZERO, 1.0, 1.0, 1.0]]
+	var base_seed := seed_value
+	var base_sway := sway
+	for i in clump.size():
+		var c: Array = clump[i]
+		# Scale about the plant's base (y = 20) so every stem stands on the ground.
+		var sc := Vector2(c[1] * c[2], c[1] * c[3])
+		draw_set_transform(c[0] + Vector2(0, 20) - Vector2(0, 20) * sc.y, 0.0, sc)
+		seed_value = base_seed + i * 101
+		sway = base_sway + i * 1.7
+		match kind:
+			"dandelion": _draw_dandelion()
+			"goldenrod": _draw_goldenrod()
+			"clover": _draw_clover()
+			"star_thistle": _draw_star_thistle()
+			"purple_deadnettle": _draw_deadnettle()
+			"apple_tree": _draw_apple_tree()
+	seed_value = base_seed
+	sway = base_sway
+	draw_set_transform(Vector2.ZERO)
 
 
 func _leaf(from: Vector2, to: Vector2, width: float, col: Color, jagged := false) -> void:
