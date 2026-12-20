@@ -725,13 +725,9 @@ func _reset_wave_stats() -> void:
 func _begin_build() -> void:
 	phase = "build"
 	wave_index += 1
-	var picked := float(puzzle.found_this_wave.size()) / maxf(puzzle.words.size(), 1)
-	if buy_letters or picked >= D.FREE_PUZZLE_AT:
-		_next_puzzle()
-		result_label.text = "New letters!"
-	else:
-		result_label.text = "Same letters as yesterday."
-	buy_letters = false
+	# Fresh letters every morning, free (David).
+	_next_puzzle()
+	result_label.text = "New letters!"
 	_refresh_word()
 	_reset_wave_stats()
 	_start_dawn()
@@ -876,16 +872,8 @@ func _wave_cleared() -> void:
 	var next_wave: Dictionary = D.WAVES[wave_index + 1]
 	body += "\n\n[b]Tomorrow:[/b] " + _wave_preview(next_wave)
 	_set_light(Color(0.95, 0.72, 0.62))
-	var left: int = puzzle.words.size() - puzzle.found_this_wave.size()
-	body += "\n\n[b]Letters:[/b] %d words left in today's letters." % left
+	body += "\n\nFresh letters at dawn."
 	_show_overlay("Dusk, day %d" % (wave_index + 1), body, "Sleep till dawn", "next_wave")
-	buy_letters = false
-	if float(puzzle.found_this_wave.size()) / maxf(puzzle.words.size(), 1) < D.FREE_PUZZLE_AT:
-		overlay_alt.text = "Buy new letters for tomorrow ($%d)" % D.PUZZLE_COST
-		overlay_alt.visible = true
-	else:
-		body += " Picked clean: fresh letters tomorrow, free."
-		overlay_body.text = body
 
 
 func _wave_fact() -> String:
