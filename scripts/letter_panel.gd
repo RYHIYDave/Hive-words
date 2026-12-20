@@ -26,6 +26,11 @@ func set_letters(c: String, o: Array[String]) -> void:
 	queue_redraw()
 
 
+## Hex centers in the parent's coordinates (center first, then clockwise from the top).
+func hex_points() -> Array:
+	return _hex_centers().map(func(c): return position + c)
+
+
 func _hex_centers() -> Array:
 	var c := size / 2.0
 	var out: Array = [c]

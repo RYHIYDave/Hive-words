@@ -84,7 +84,8 @@ var ui: Control
 var ui_theme: Theme
 var honey_label: Label
 var wave_label: Label
-var clock: Control
+var sky: Control
+var preview_icon: Control
 var word_label: Label
 var result_label: Label
 ## Honey paid for the word being built, refunded if the hive has no room.
@@ -189,7 +190,7 @@ func _tex_box(name: String, lip: int) -> StyleBoxTexture:
 
 
 ## Dark wooden sign buttons for things that sit on the meadow.
-const ClockScript := preload("res://scripts/clock.gd")
+const SkyScript := preload("res://scripts/sky.gd")
 const HONEY_ICON := preload("res://art/ui/honey.png")
 
 
@@ -282,12 +283,14 @@ func _build_ui() -> void:
 	ui.add_child(top_icon)
 	honey_label = _label("", Vector2(56, 0), Vector2(260, TOP_H), 28)
 	honey_label.add_theme_color_override("font_color", HONEY)
-	wave_label = _label("", Vector2(296, 0), Vector2(236, TOP_H), 22, HORIZONTAL_ALIGNMENT_CENTER)
-	clock = ClockScript.new()
-	clock.position = Vector2(226, (TOP_H - 66) / 2.0)
-	clock.size = Vector2(66, 66)
-	clock.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	ui.add_child(clock)
+	wave_label = _label("", Vector2(230, 0), Vector2(290, TOP_H), 22, HORIZONTAL_ALIGNMENT_CENTER)
+	# A window of sky between the Goals and Shop signs: the sun crosses it
+	# over the day (David: show the time of day, no clock).
+	sky = SkyScript.new()
+	sky.position = Vector2(178, FIELD_Y + 12)
+	sky.size = Vector2(W - 178 - 146, 50)
+	sky.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ui.add_child(sky)
 	wave_label.add_theme_color_override("font_color", Color(1, 0.95, 0.85))
 	guide_button = _button("Field guide", Vector2(540, 14), Vector2(166, 52), _open_guide, 20)
 	boss_bar = ProgressBar.new()
@@ -309,6 +312,10 @@ func _build_ui() -> void:
 	_tiled("wood_white", Vector2(0, by), Vector2(W, 1280 - by))
 	_rect(Vector2(0, by), Vector2(W, 6), Color(0.45, 0.27, 0.06))
 	word_label = _label("", Vector2(16, by + 8), Vector2(W - 32, 60), 44, HORIZONTAL_ALIGNMENT_CENTER)
+	preview_icon = FlyIconScript.new()
+	preview_icon.position = Vector2(24, by + 6)
+	preview_icon.visible = false
+	ui.add_child(preview_icon)
 	result_label = _label("", Vector2(16, by + 66), Vector2(W - 32, 40), 20, HORIZONTAL_ALIGNMENT_CENTER)
 	# The last few words found, newest first.
 	recent_label = _label("", Vector2(16, by + 104), Vector2(W - 190, 28), 19, HORIZONTAL_ALIGNMENT_LEFT)
@@ -546,11 +553,14 @@ func _tutorial(step: String, before: Array = []) -> void:
 	var panel_rect := Rect2(W / 2 - 60, FIELD_Y + FieldScript.SIZE.y + 134 + 105, 120, 120)
 	match step:
 		"spell":
+			# Show it: a ghost finger taps the gold center, two letters, Enter.
 			lines.append([L.TUT_SPELL, "teaching"])
-			pointer.point_at(panel_rect, false)
+			var hx: Array = panel.hex_points()
+			pointer.show_demo([hx[0], hx[1], hx[2], enter_button.position + enter_button.size / 2])
 		"soldier":
 			lines.append([L.TUT_SOLDIER, "impressed"])
-			pointer.point_at(panel_rect, false)
+			var hx: Array = panel.hex_points()
+			pointer.show_demo([hx[4], hx[0], hx[5], hx[6], enter_button.position + enter_button.size / 2])
 		"hive":
 			lines.append([L.TUT_HIVE, "pointing"])
 			var hp: Vector2 = field.position + field.hives[0].position
@@ -745,7 +755,8 @@ func _start_dawn() -> void:
 			if h.beetle_frames().is_empty() and randf() < D.BEETLE_CHANCE and h.add_beetles():
 				_unlock("beetle")
 				alert("Hive beetles in Hive %d!" % (h.slot_index + 1), "danger", 4.0)
-				tip("beetles", [L.BEETLES])
+				if tip("beetles", [L.BEETLES]):
+					_point_hive(h)
 	tip("dawn_timer", [L.DAWN_TIMER])
 	var day := wave_index + 1
 	if L.DAY_TIPS.has(day):
@@ -909,6 +920,8 @@ func _on_letter(l: String) -> void:
 	if current.length() >= 19:
 		return
 	current += l
+	if tut_step in ["spell", "soldier"] and not pointer.demo.is_empty():
+		pointer.visible = false   # they've got it; get out of the way
 	sfx.play("tap")
 	_buzz(12)
 	_refresh_word()
@@ -1109,7 +1122,8 @@ func _build(kind: String, w: String) -> String:
 		"young":
 			if h.honey_bound():
 				h.add_honey(paid)
-				tip("honey_bound", [L.HONEY_BOUND])
+				if tip("honey_bound", [L.HONEY_BOUND]):
+					_point_hive(h)
 				return label + "honey-bound: the queen has no empty cells to lay in. Harvest a honey frame."
 			if h.soldier_target + h.young >= h.soldier_cap():
 				h.add_honey(paid)
@@ -1195,7 +1209,8 @@ func _age_queen_cells() -> void:
 		match h.age_queen_cells():
 			"capped":
 				alert("Queen cell capped in Hive %d! Split it today." % (h.slot_index + 1), "info", 4.5)
-				tip("qcell_capped", [L.QCELL_CAPPED])
+				if tip("qcell_capped", [L.QCELL_CAPPED]):
+					_point_hive(h)
 			"swarm":
 				var leaving := int(ceil(field.bees_of(h, "worker") / 2.0))
 				var gone := 0
@@ -1717,7 +1732,8 @@ func _on_field_event(kind: String, data: Dictionary) -> void:
 		"heatball":
 			tip("heat_fired", [L.HEAT_FIRED])
 		"varroa_arrived":
-			tip("varroa", L.VARROA, true)
+			if tip("varroa", L.VARROA, true) and not field.alive_hives().is_empty():
+				_point_hive(field.alive_hives()[0])
 			_unlock("varroa")
 			alert("Varroa mites! Check a brood frame.", "danger", 4.0)
 		"mites_blocked":
@@ -1779,6 +1795,12 @@ func _open_guide() -> void:
 
 func _refresh_word() -> void:
 	word_label.text = current if current != "" else " "
+	# Show what the word will make, as a picture beside it.
+	var pk := _preview_kind()
+	preview_icon.visible = pk != ""
+	if pk != "":
+		preview_icon.kind = pk
+		preview_icon.queue_redraw()
 	_color_word()
 	_refresh()
 
@@ -1833,17 +1855,27 @@ func _close_words() -> void:
 	_refresh()
 
 
-## Time of day for the clock: dawn runs 5:30 to 6:00, the day 6 AM to 7 PM,
-## dusk is 8 PM.
-func _clock_hours() -> float:
+## Point at a hive for a few seconds (instead of explaining where to look).
+func _point_hive(h: Node2D) -> void:
+	if tut_step != "" or h == null:
+		return
+	var hp: Vector2 = field.position + h.position
+	pointer.point_at(Rect2(hp - Vector2(50, 90), Vector2(100, 110)))
+	get_tree().create_timer(6.0).timeout.connect(func():
+		if tut_step == "" and pointer.demo.is_empty():
+			pointer.point_at(Rect2()))
+
+
+## Where the sun is for the sky window: 0 sunrise, 1 sunset, more is night.
+func _sky_t() -> float:
 	match phase:
 		"build":
-			return 5.5 + 0.5 * (1.0 - dawn_left / maxf(D.DAWN_TIME, 0.01))
+			return -0.04 * dawn_left / maxf(D.DAWN_TIME, 0.01)
 		"wave":
-			return 6.0 + 13.0 * clampf(field.day_progress(), 0.0, 1.0)
+			return clampf(field.day_progress(), 0.0, 1.0)
 		"tally":
-			return 20.0
-	return 6.0
+			return 1.2
+	return 0.0
 
 
 func _refresh() -> void:
@@ -1852,14 +1884,8 @@ func _refresh() -> void:
 		words_button.visible = not (hive_view.visible or shop_view.visible or words_view.visible)
 	honey_label.text = "%d    $%d" % [int(field.total_honey()), cash]
 	wave_label.text = "%s, day %d / %d" % [D.SEASON, mini(wave_index + 1, D.WAVES.size()), D.WAVES.size()]
-	clock.set_time(_clock_hours())
-	if phase == "build":
-		wave_label.text += "\nDawn  0:%02d" % int(ceil(dawn_left))
-	elif phase == "wave":
-		var dp: float = field.day_progress()
-		wave_label.text += "\n" + ("Dusk is coming" if dp >= 1.0 else ("Morning" if dp < 0.34 else ("Midday" if dp < 0.67 else "Afternoon")))
-	elif phase == "tally":
-		wave_label.text += "\nDusk"
+	sky.set_t(_sky_t())
+	# No time-of-day words: the sky window shows it (David).
 	var h: Node2D = field.selected_hive()
 	if h:
 		# While a word is being typed, show what Enter would change here.
@@ -1915,8 +1941,8 @@ func _refresh() -> void:
 
 
 func _process(delta: float) -> void:
-	if clock:
-		clock.set_time(_clock_hours())
+	if sky:
+		sky.set_t(_sky_t())
 	if alert_time > 0.0:
 		alert_time -= delta
 		if alert_time <= 0.0:
@@ -1945,7 +1971,8 @@ func _process(delta: float) -> void:
 			var bound: bool = h.honey_bound()
 			if bound and not bound_seen.get(h, false):
 				alert("Hive %d's frames are full! Harvest or add comb." % (h.slot_index + 1), "info", 4.0)
-				tip("hive_room", [L.HIVE_ROOM], true)
+				if tip("hive_room", [L.HIVE_ROOM], true):
+					_point_hive(h)
 			bound_seen[h] = bound
 		# Small hive beetle larvae spoil honey through the day.
 		if not field.hold_spawns:
