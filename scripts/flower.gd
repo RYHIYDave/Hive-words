@@ -1,8 +1,9 @@
 class_name Flower
 extends Node2D
 ## A real honey plant that workers forage. Nectar refills slowly during waves.
-## Kinds: dandelion, star_thistle (yellow star-thistle), goldenrod, clover,
-## purple_deadnettle, apple_tree (a young tree in blossom).
+## Kinds drawn in code: dandelion, star_thistle (yellow star-thistle),
+## goldenrod, clover, purple_deadnettle, apple_tree (a young tree in blossom).
+## Kinds in SPRITES are painted plants from art/plants/ (the other maps).
 ## The node's origin is the flower head the bees visit; the plant's base sits
 ## a little below it.
 
@@ -10,6 +11,23 @@ const IsoScript := preload("res://scripts/iso.gd")
 const MAX_NECTAR := 3.0
 const REGEN := 0.22
 const KINDS := ["dandelion", "goldenrod", "clover", "star_thistle", "purple_deadnettle", "apple_tree"]
+# Painted plants: kind -> [height on screen before node scale, ground y].
+# Trees sit lower so the bees' target (the origin) lands in the blossoms.
+const SPRITES := {
+	"fireweed": [60.0, 20.0],
+	"blackberry": [50.0, 20.0],
+	"sunflower": [66.0, 22.0],
+	"alfalfa": [46.0, 20.0],
+	"buckwheat": [48.0, 20.0],
+	"blueberry": [56.0, 20.0],
+	"watermelon": [36.0, 18.0],
+	"holly": [58.0, 22.0],
+	"almond": [84.0, 34.0],
+	"orange": [80.0, 34.0],
+	"saw_palmetto": [52.0, 20.0],
+	"vetch": [40.0, 20.0],
+}
+static var _textures := {}   # kind -> Texture2D, shared by every flower
 
 var nectar := MAX_NECTAR
 var kind := "dandelion"
@@ -47,6 +65,9 @@ func _dull(c: Color) -> Color:
 
 
 func _draw() -> void:
+	if SPRITES.has(kind):
+		_draw_sprite()
+		return
 	# Shadow follows the sun, like the hive's.
 	IsoScript.cast_shadow(self, Vector2(0, 20), 28 if kind == "apple_tree" else 18, 80.0 if kind == "apple_tree" else 40.0, 0.26)
 	match kind:
@@ -56,6 +77,32 @@ func _draw() -> void:
 		"star_thistle": _draw_star_thistle()
 		"purple_deadnettle": _draw_deadnettle()
 		"apple_tree": _draw_apple_tree()
+
+
+static func texture_for(k: String) -> Texture2D:
+	if not _textures.has(k):
+		var path := "res://art/plants/%s.png" % k
+		_textures[k] = load(path) if ResourceLoader.exists(path) else null
+	return _textures[k]
+
+
+func _draw_sprite() -> void:
+	var tex := texture_for(kind)
+	var spec: Array = SPRITES[kind]
+	var h: float = spec[0]
+	var ground := Vector2(0, spec[1])
+	if tex == null:
+		draw_circle(Vector2.ZERO, 8.0, _dull(Color(0.9, 0.8, 0.3)))
+		return
+	var w := h * tex.get_width() / float(tex.get_height())
+	# Sun-following shadow (as for the hive), then the plant swaying about its base.
+	IsoScript.cast_shadow(self, ground, w * 0.7, h, 0.24)
+	draw_set_transform(ground, sin(sway * 0.9) * 0.035, Vector2.ONE)
+	var tint := _dull(Color.WHITE)
+	if nectar < 1.0:
+		tint = tint.darkened(0.15)
+	draw_texture_rect(tex, Rect2(Vector2(-w / 2.0, -h), Vector2(w, h)), false, tint)
+	draw_set_transform(Vector2.ZERO, 0, Vector2.ONE)
 
 
 func _leaf(from: Vector2, to: Vector2, width: float, col: Color, jagged := false) -> void:

@@ -12,6 +12,8 @@ const SfxScript := preload("res://scripts/sfx.gd")
 const BrianScript := preload("res://scripts/brian.gd")
 const HiveViewScript := preload("res://scripts/hive_view.gd")
 const ShopViewScript := preload("res://scripts/shop_view.gd")
+const MapPickerScript := preload("res://scripts/map_picker.gd")
+const Maps := preload("res://scripts/maps.gd")
 const WordsViewScript := preload("res://scripts/words_view.gd")
 const L := preload("res://scripts/brian_lines.gd")
 const PointerScript := preload("res://scripts/pointer.gd")
@@ -143,6 +145,8 @@ var pointer_was := false
 var queen_quest := false   # next hive opening runs "find the queen"
 var pointer: Control
 var hive_view: Control
+var map_picker: Control
+var map_button: Button
 
 
 func _ready() -> void:
@@ -372,6 +376,7 @@ func _build_ui() -> void:
 	words_view = WordsViewScript.new()
 	ui.add_child(words_view)
 	words_view.closed.connect(_close_words)
+	map_button = _wood_button(_button("Change map", Vector2(W - 194, FIELD_Y + 70), Vector2(180, 50), _open_maps, 20))
 	# Selected hive's numbers, on a little card right by the hive.
 	hive_card = PanelContainer.new()
 	var cs := StyleBoxFlat.new()
@@ -414,6 +419,11 @@ func _build_ui() -> void:
 	brian.position = Vector2(10, FIELD_Y + FieldScript.SIZE.y - 186)
 	brian.size = Vector2(W - 20, 178)
 	ui.add_child(brian)
+	# Above Brian, so his tips never cover the map choices.
+	map_picker = MapPickerScript.new()
+	ui.add_child(map_picker)
+	map_picker.picked.connect(_on_map_picked)
+	map_picker.closed.connect(func(): map_picker.visible = false)
 	_build_overlay()
 
 
@@ -1572,6 +1582,21 @@ func _spare_honey() -> float:
 	return t
 
 
+# --- Maps -----------------------------------------------------------------------------
+
+func _open_maps() -> void:
+	map_picker.show_current(field.map_id)
+
+
+func _on_map_picked(id: String) -> void:
+	map_picker.visible = false
+	if id == field.map_id:
+		return
+	field.set_map(id)
+	new_run()
+	toast(Maps.get_map(id)["name"], 2.0)
+
+
 func _open_shop() -> void:
 	if not _calm():
 		return
@@ -2053,6 +2078,9 @@ func _refresh() -> void:
 	go_button.visible = phase == "build"
 	go_button.disabled = phase != "build"
 	shop_button.visible = _calm() and not hive_view.visible and not shop_view.visible
+	# The map can be changed on the first day (which has no attackers); after
+	# that it's locked for the run. Changing it starts the run over.
+	map_button.visible = wave_index == 0 and phase != "tally" and _calm() and not busy
 	var early := int(dawn_left / D.EARLY_CASH_EVERY)
 	go_button.text = ("Start the day now (+$%d)" % early if early > 0 else "Start the day") if phase == "build" else "Bees out foraging"
 
