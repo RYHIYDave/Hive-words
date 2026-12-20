@@ -568,7 +568,7 @@ func _save_tips() -> void:
 # iPhones sometimes reload the page under memory pressure (David, Dec 20), so
 # each morning the run is saved and a reload picks up at that dawn.
 
-var persist := OS.has_feature("web")   # tests turn this on by hand
+var persist := OS.has_feature("web") or OS.has_feature("ios")   # tests turn this on by hand
 
 
 func _save_run() -> void:

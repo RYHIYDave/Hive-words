@@ -6,6 +6,7 @@ config_version=5
 config/name="Hive Words"
 config/description="Spell words to grow a bee colony and defend its honey."
 run/main_scene="res://scenes/main.tscn"
+config/icon="res://icon.png"
 config/features=PackedStringArray("4.8", "GL Compatibility")
 
 [display]
