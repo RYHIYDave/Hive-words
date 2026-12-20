@@ -85,6 +85,6 @@ func _tick() -> void:
 	if main.phase == "over":
 		print("RESULT: %s after %d waves, %d words" % [main.overlay_title.text, waves_seen, main.words_total])
 		quit(0)
-	elif frames > 60 * 60 * 6:
+	elif frames > 60 * 60 * 20:  # days are 150s now
 		printerr("FAIL: run did not finish")
 		quit(1)
