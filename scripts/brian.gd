@@ -34,6 +34,11 @@ const FACE_MOOD := {
 	"nervous": "alarmed",
 }
 var face := "grumpy"
+const CALMER := {
+	"angry": "stern", "sleepy": "grumpy", "excited": "pleased", "laughing": "chuckle",
+	"alarmed": "determined", "surprised": "suspicious", "pointing": "teaching",
+	"exasperated": "sigh", "nervous": "worried",
+}
 
 
 var compact := false
@@ -72,6 +77,8 @@ func _pick_face() -> void:
 		var options: Array = FACE_MOOD.keys().filter(
 			func(f): return FACE_MOOD[f] == mood and portraits.has(f) and f != face)
 		face = options[randi() % options.size()] if not options.is_empty() else mood
+	# David 16:18: some faces are too much; show a calmer one instead.
+	face = CALMER.get(face, face)
 	# The code-drawn fallback only knows the three base moods.
 	mood = FACE_MOOD.get(mood, "grumpy")
 
