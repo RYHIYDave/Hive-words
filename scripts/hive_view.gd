@@ -14,8 +14,9 @@ signal closed
 
 const D := preload("res://scripts/game_data.gd")
 const Hive3DScript := preload("res://scripts/hive3d.gd")
+const HONEY_ICON := preload("res://art/ui/honey.png")
 
-const PANEL := Rect2(20, 100, 680, 1080)
+const PANEL := Rect2(20, 92, 680, 1074)
 const VIEW := Rect2(30, 236, 660, 500)
 # Big frame tabs under the 3D hive: one row per box (top box on top), one tab
 # per frame. Slide a finger along them and let go to pull that frame.
@@ -63,7 +64,7 @@ func _ready() -> void:
 	viewport.add_child(model)
 	model.frame_picked.connect(_on_picked)
 	model.frame_returned.connect(_on_returned)
-	note = _label(Vector2(PANEL.position.x + 24, TABS.end.y + 2), Vector2(PANEL.size.x - 48, 124), 15, Color(0.55, 0.28, 0.02))
+	note = _label(Vector2(PANEL.position.x + 24, TABS.end.y + 2), Vector2(PANEL.size.x - 48, 108), 15, Color(0.55, 0.28, 0.02))
 	var by := PANEL.end.y - 170
 	deep_button = _button(Vector2(44, by), Vector2(306, 70), func(): add_box.emit("deep"))
 	super_button = _button(Vector2(370, by), Vector2(306, 70), func(): add_box.emit("super"))
@@ -73,6 +74,8 @@ func _ready() -> void:
 	done_button = _button(Vector2(170, by + 86), Vector2(380, 66), func(): closed.emit())
 	done_button.text = "Close the hive"
 	action_button = _button(Vector2(170, by + 86), Vector2(380, 66), func(): frame_action.emit(held.x, held.y, action))
+	action_button.icon_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	action_button.add_theme_constant_override("icon_max_width", 28)
 	_show_hold_buttons(false)
 	visible = false
 
@@ -137,9 +140,10 @@ func refresh() -> void:
 		action = _action_for(held.x, held.y)
 		match action:
 			"split": action_button.text = "Split with this queen"
-			"beetles": action_button.text = "Squash the beetles (%d honey)" % int(D.BEETLE_COST)
-			"mites": action_button.text = "Mite check (%d honey)" % int(D.MITE_CHECK_COST)
+			"beetles": action_button.text = "Squash the beetles %d" % int(D.BEETLE_COST)
+			"mites": action_button.text = "Mite check %d" % int(D.MITE_CHECK_COST)
 			"harvest": action_button.text = "Harvest it (+$%d)" % harvest_cash()
+		action_button.icon = HONEY_ICON if action in ["beetles", "mites"] else null
 		_show_hold_buttons(true)
 	queue_redraw()
 

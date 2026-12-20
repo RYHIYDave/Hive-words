@@ -34,6 +34,28 @@ const FACE_MOOD := {
 var face := "grumpy"
 
 
+var compact := false
+
+
+## A short strip version (smaller face, smaller text) for when the hive is
+## open, so he sits under the hive panel instead of over its controls.
+func set_compact(on: bool) -> void:
+	compact = on
+	size.y = 104.0 if on else 178.0
+	var pw := _portrait_r() * 2.0 + 10.0
+	var fs := 16 if on else 20
+	label.position = Vector2(pw + 14, 8 if on else 14)
+	label.size = Vector2(size.x - pw - 30, size.y - (24 if on else 40))
+	label.add_theme_font_size_override("normal_font_size", fs)
+	label.add_theme_font_size_override("bold_font_size", fs)
+	hint.position = Vector2(size.x - 150, size.y - (20 if on else 26))
+	queue_redraw()
+
+
+func _portrait_r() -> float:
+	return 46.0 if compact else 73.0
+
+
 func _pick_face() -> void:
 	if portraits.has(mood):
 		face = mood
@@ -145,14 +167,15 @@ func _draw() -> void:
 	sb.set_corner_radius_all(18)
 	sb.shadow_color = Color(0, 0, 0, 0.3)
 	sb.shadow_size = 8
-	draw_style_box(sb, Rect2(Vector2(PORTRAIT * 0.55, 0), Vector2(size.x - PORTRAIT * 0.55, size.y)))
+	var r := _portrait_r()
+	var bx := PORTRAIT * 0.55 if not compact else r + 4.0
+	draw_style_box(sb, Rect2(Vector2(bx, 0), Vector2(size.x - bx, size.y)))
 	# Round badge behind his portrait
-	var bc := Vector2(PORTRAIT * 0.55, size.y * 0.5)
-	draw_circle(bc, 77, Color(0.45, 0.3, 0.12))
-	draw_circle(bc, 73, Color(0.62, 0.82, 0.95))
+	var bc := Vector2(bx, size.y * 0.5)
+	draw_circle(bc, r + 4.0, Color(0.45, 0.3, 0.12))
+	draw_circle(bc, r, Color(0.62, 0.82, 0.95))
 	var tex: Texture2D = portraits.get(face, portraits.get(mood, portraits.get("grumpy")))
 	if tex:
-		var r := 73.0
 		draw_texture_rect(tex, Rect2(bc - Vector2(r, r), Vector2(r, r) * 2.0), false)
 	else:
 		_draw_brian(bc + Vector2(0, 8))

@@ -10,6 +10,9 @@ const START_HONEY := 30.0
 # draws out wax comb on the next empty frame.
 const FRAMES_PER_BOX := 8
 const HONEY_PER_HONEY_FRAME := 10.0   # storage from a drawn honey frame
+const ALARM_STINGS := {9: 4, 10: 6}   # stings each nearby attacker takes per alarm call
+const ALARM_RANGE := 230.0
+const HEATBALL_BOSS := 300.0     # a heat ball can't cook a bear, but it hurts
 const HARVEST_PRICE := 2          # $ per honey from a harvested capped frame (market pays $1)
 const HONEY_BOUND := 0.95         # this full, the queen has nowhere to lay
 const BEETLE_CHANCE := 0.3        # per hive each dawn from BEETLE_DAY on, if none yet
@@ -68,15 +71,16 @@ const WAVE_PHASE_FRACTION := 0.5
 ## Honey each word's bees or wax cost to raise. Honey only comes back in
 ## during the day (the wave), when foragers bring in nectar. Pangrams are free:
 ## the colony raises a queen on its own.
-const WORD_COST := {"young": 1.0, "soldier": 3.0, "worker": 2.0, "nurse": 3.0, "comb": 3.0, "flower": 2.0, "tower": 5.0, "queen": 0.0}
+const WORD_COST := {"young": 1.0, "soldier": 3.0, "worker": 2.0, "nurse": 3.0, "comb": 3.0, "flower": 2.0, "propolis": 3.0, "alarm": 4.0, "heatball": 5.0, "queen": 0.0}
 
 # --- The day cycle: dawn (timed, hive work and shopping), day (foraging and
 # attacks, spelling the whole time), dusk (report, market, new letters).
 const DAWN_TIME := 15.0          # seconds of early morning; the day starts on its own
 const EARLY_CASH_EVERY := 5.0    # $1 for every this many seconds of dawn skipped
-const DAY_MIN := 60.0            # the day lasts at least this long
+const DAY_MIN := 150.0           # the day lasts at least this long
+const FIRST_SPAWN := 20.0       # a quiet start to each day before anything shows up
 const DAY_SPAWN_FRACTION := 0.75 # attackers arrive over this part of the day
-const WARN_TIME := 4.0           # seconds of warning before an attacker shows up
+const WARN_TIME := 8.0           # seconds of warning before an attacker shows up
 const PUZZLE_COST := 8           # cash for fresh letters at dusk
 const FREE_PUZZLE_AT := 0.7      # letters picked this clean are replaced free
 const COMBO_WINDOW := 6.0        # seconds between words to keep a combo going
@@ -199,6 +203,21 @@ const GUIDE := {
 		"title": "Small hive beetles",
 		"text": "Small hive beetles are dark, flat beetles from Africa that now live in many beehives worldwide. Their larvae tunnel through honey comb and make the honey ferment and run out of the cells (\"slime out\"). Strong colonies chase them into corners. Beekeepers use oil traps between frames and keep colonies strong.",
 		"wave_line": "Beetle larvae spoil honey; strong colonies keep them in check.",
+	},
+	"propolis": {
+		"title": "Propolis",
+		"text": "Bees collect sticky resin from tree buds and mix it with wax to make propolis, \"bee glue\". They seal cracks with it and can narrow the hive entrance to a slit that's easy to guard. It also fights germs: colonies with a propolis lining stay healthier.",
+		"wave_line": "Bees glue their home shut with tree resin.",
+	},
+	"alarm": {
+		"title": "Alarm pheromone",
+		"text": "When a guard stings, she releases alarm pheromone (it smells a bit like bananas) and fans it from the entrance. Every bee that smells it gets ready to fight and heads for the attacker. That's why one sting is often followed by many.",
+		"wave_line": "One sting's alarm scent calls the whole colony to fight.",
+	},
+	"heatball": {
+		"title": "Heat balling",
+		"text": "When a giant hornet attacks, Japanese honey bees mob it in a tight ball of hundreds of bees and shiver their flight muscles. The ball heats to about 46 C (115 F): just hot enough to cook the hornet, while the bees survive. Some honey bees also smother hornets this way.",
+		"wave_line": "Bees can cook a hornet with body heat.",
 	},
 	"harvest": {
 		"title": "Harvesting honey",

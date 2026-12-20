@@ -37,10 +37,16 @@ func _draw() -> void:
 				var a := TAU * i / 6.0
 				draw_circle(c + Vector2(cos(a), sin(a)) * 14.0, 10.0, Color(1, 0.86, 0.15))
 			draw_circle(c, 9.0, Color(0.55, 0.32, 0.08))
-		"tower":
-			draw_rect(Rect2(c + Vector2(-16, 0), Vector2(32, 22)), Color(0.85, 0.6, 0.2))
-			draw_circle(c + Vector2(0, -4), 14.0, Color(1, 0.8, 0.3))
-			draw_line(c + Vector2(0, -4), c + Vector2(20, -22), Color(0.6, 0.38, 0.1), 8.0)
+		"propolis":
+			draw_circle(c, 22.0, Color(0.6, 0.32, 0.1))
+			draw_circle(c + Vector2(-6, -6), 8.0, Color(0.85, 0.55, 0.2))
+		"alarm":
+			for r in [10.0, 18.0, 26.0]:
+				draw_arc(c, r, 0, TAU, 28, Color(1, 0.85, 0.2), 3.0)
+		"heatball":
+			draw_circle(c, 24.0, Color(1, 0.45, 0.1))
+			draw_circle(c, 15.0, Color(1, 0.75, 0.2))
+			draw_circle(c, 7.0, Color(1, 0.95, 0.6))
 
 
 func _hex(p: Vector2, r: float, fill: Color, edge: Color) -> void:

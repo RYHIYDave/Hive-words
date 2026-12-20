@@ -102,7 +102,8 @@ func remaining_words() -> Array:
 
 
 ## What a word builds, decided only by the word (design doc mapping table).
-## Returns "young", "worker", "soldier", "comb", "flower", "tower" or "queen".
+## Returns "young", "worker", "soldier", "comb", "flower", "propolis",
+## "alarm", "heatball" or "queen".
 static func kind_for(word: String, pangram: bool) -> String:
 	if pangram:
 		return "queen"
@@ -124,7 +125,13 @@ static func kind_for(word: String, pangram: bool) -> String:
 	# Seven plants a flower (a nectar source); eight or more builds a tower.
 	if n == 7:
 		return "flower"
-	return "tower"
+	# Long words earn real bee defenses (David): 8 seals the entrance with
+	# propolis, 9-10 primes an alarm call, 11+ a heat ball.
+	if n == 8:
+		return "propolis"
+	if n <= 10:
+		return "alarm"
+	return "heatball"
 
 
 ## Proposed drone rule: any word that uses a letter twice also gives a drone.

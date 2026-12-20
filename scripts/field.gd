@@ -364,14 +364,14 @@ func start_wave(wave: Dictionary, index: int = 0) -> void:
 	# Bosses enter after the first few attackers.
 	var n := entries.size()
 	day_length = D.DAY_MIN
-	var window: float = D.DAY_MIN * D.DAY_SPAWN_FRACTION - D.WARN_TIME
+	var window: float = D.DAY_MIN * D.DAY_SPAWN_FRACTION - D.FIRST_SPAWN
 	for i in n:
 		var e: Dictionary = entries[i]
 		e["pos"] = _spawn_point(e["edge"])
 		# Everyone gets a warning marker first, so attacks are seen coming.
-		var t: float = D.WARN_TIME + window * float(i) / maxf(n - 1, 1)
+		var t: float = D.FIRST_SPAWN + window * float(i) / maxf(n - 1, 1)
 		if D.ENEMIES[e["kind"]].get("boss", false):
-			t = 8.0 + D.WARN_TIME
+			t = D.FIRST_SPAWN + 10.0
 		e["time"] = t + rng.randf_range(0.0, 1.5)
 		spawn_queue.append(e)
 	spawn_queue.sort_custom(func(a, b): return a["time"] < b["time"])
@@ -438,6 +438,13 @@ func _process(delta: float) -> void:
 		return
 	if not hold_spawns:
 		wave_clock += delta
+	# Tell the player a little before each attacker arrives (one alert per group).
+	for s in spawn_queue:
+		if s["time"] - wave_clock > D.WARN_TIME:
+			break
+		if not s.get("warned", false) and not hold_spawns:
+			s["warned"] = true
+			event.emit("incoming", {"kind": s["kind"], "pos": s.get("pos", Vector2.ZERO)})
 	while not hold_spawns and spawn_queue.size() > 0 and spawn_queue[0]["time"] <= wave_clock:
 		var s: Dictionary = spawn_queue.pop_front()
 		_spawn(s["kind"], s["edge"], s.get("pos", Vector2.INF))
@@ -445,6 +452,7 @@ func _process(delta: float) -> void:
 		f.regrow(delta)
 	_rehatch(delta)
 	_traps(delta)
+	_defenses()
 	if varroa_active:
 		varroa_timer -= delta
 		if varroa_timer <= 0.0:
@@ -455,6 +463,33 @@ func _process(delta: float) -> void:
 	if not hold_spawns and spawn_queue.is_empty() and enemies.is_empty() and wave_clock >= day_length:
 		wave_active = false
 		event.emit("wave_cleared", {})
+
+
+## Alarm calls and heat balls wait at their hive until an attacker comes close.
+func _defenses() -> void:
+	for h in alive_hives():
+		if h.alarm <= 0 and h.heatballs <= 0:
+			continue
+		var near: Array = enemies.filter(func(e): return is_instance_valid(e) and not e.dead \
+			and e.position.distance_to(h.position) < D.ALARM_RANGE)
+		if near.is_empty():
+			continue
+		if h.alarm > 0:
+			var stings: int = h.alarm
+			h.alarm = 0
+			float_text(h.position + Vector2(0, -110), "ALARM CALL!", Color(1, 0.85, 0.3), 28)
+			event.emit("alarm", {"hive": h})
+			for e in near:
+				e.hit(D.SOLDIER_STING * stings)
+		elif h.heatballs > 0:
+			h.heatballs -= 1
+			var e: Node2D = near[0]
+			for o in near:
+				if o.position.distance_to(h.position) < e.position.distance_to(h.position):
+					e = o
+			float_text(e.position + Vector2(0, -40), "HEAT BALL!", Color(1, 0.5, 0.2), 28)
+			event.emit("heatball", {"hive": h})
+			e.hit(D.HEATBALL_BOSS if e.is_boss() else e.hp + 1.0)
 
 
 func _rehatch(delta: float) -> void:
@@ -547,7 +582,7 @@ func on_enemy_escaped(e: Node2D) -> void:
 func on_honey_stolen(e: Node2D, h: Node2D, amount: float) -> void:
 	if amount > 0.0:
 		float_text(h.position + Vector2(0, -50), "-%d" % int(ceil(amount)), Color(1, 0.5, 0.3), 18)
-		event.emit("honey_stolen", {"amount": amount})
+		event.emit("honey_stolen", {"amount": amount, "kind": e.kind, "hive": h.slot_index})
 
 
 ## Sparks and a crackle when a predator hits the electric fence.

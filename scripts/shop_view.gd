@@ -28,7 +28,10 @@ func _ready() -> void:
 	# Selling honey.
 	var sx := PANEL.position.x + 30
 	for amt in [10, 25]:
-		var b := _button("Sell %d honey (+$%d)" % [amt, int(amt * D.HONEY_PRICE)], Vector2(sx, PANEL.position.y + 108), Vector2(300, 60))
+		var b := _button("Sell for $%d: %d" % [int(amt * D.HONEY_PRICE), amt], Vector2(sx, PANEL.position.y + 108), Vector2(300, 60))
+		b.icon = preload("res://art/ui/honey.png")
+		b.icon_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		b.add_theme_constant_override("icon_max_width", 28)
 		b.pressed.connect(func(): sell.emit(amt))
 		sell_buttons.append(b)
 		sx += 320

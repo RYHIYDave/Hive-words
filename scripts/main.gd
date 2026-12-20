@@ -41,14 +41,14 @@ const RULES := (
 	+ "4 letters: [b]forager[/b] (a worker who fetches nectar and makes honey)\n"
 	+ "5 letters: a [b]guard bee[/b] right now (stings one predator, then dies)\n"
 	+ "6 letters: [b]wax comb[/b] on an empty frame, for when the frames fill up\n"
-	+ "7 letters: a [b]flower[/b] to plant.  8+ letters: [b]Wax Cannon[/b]\n"
+	+ "7 letters: a [b]flower[/b] to plant. 8: a [b]propolis seal[/b] (no thieves today). 9-10: an [b]alarm call[/b]. 11+: a [b]heat ball[/b]\n"
 	+ "Pangram (all 7 letters): a new [b]queen[/b]. Tap an empty stand to split the hive: she moves in with frames of brood and honey from the selected hive. Words with a repeated letter raise [b]drones[/b]: she mates with up to 3 of them, and the more she meets, the faster she lays.\n\n"
 	+ "Honey is your health [i]and[/i] your money. Lose every hive and the run is over. Survive 10 waves and the black bear to win.\n\n"
 	+ "Tap a hive to choose where new bees go. Tap it again to open it and set frames to brood or honey. At dawn the [b]Shop[/b] sells honey and buys boxes, medicine and gear."
 )
 const KIND_LABEL := {
 	"comb": "Wax comb", "worker": "Forager bee", "soldier": "Guard bee", "flower": "Flower",
-	"tower": "Wax Cannon", "queen": "Queen", "nurse": "Nurse bee", "young": "Young bee",
+	"propolis": "Propolis seal", "alarm": "Alarm call", "heatball": "Heat ball", "queen": "Queen", "nurse": "Nurse bee", "young": "Young bee",
 }
 
 var rng := RandomNumberGenerator.new()
@@ -100,6 +100,11 @@ const CARD_SECS := 4.0
 var card_time := 0.0
 var recent: Array = []
 var toast_label: Label
+var alert_panel: PanelContainer
+var alert_label: Label
+var alert_time := 0.0
+var bound_seen := {}         # hive -> was honey-bound last frame
+var alert_seen := {}         # text -> msec last shown, so a group of ants is one alert
 var toast_time := 0.0
 var go_button: Button
 var mite_button: Button
@@ -114,6 +119,7 @@ var shop_button: Button
 var shop_view: Control
 var words_view: Control
 var words_button: Button
+var enter_button: Button
 var cash := 0
 # The day cycle
 var dawn_left := 0.0
@@ -185,6 +191,18 @@ func _tex_box(name: String, lip: int) -> StyleBoxTexture:
 
 
 ## Dark wooden sign buttons for things that sit on the meadow.
+const HONEY_ICON := preload("res://art/ui/honey.png")
+
+
+## Puts the honey drop after a button's number: "Hint 5" + drop.
+func _honey_icon(b: Button) -> Button:
+	b.icon = HONEY_ICON
+	b.icon_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	b.add_theme_constant_override("icon_max_width", 30)
+	b.add_theme_constant_override("h_separation", 6)
+	return b
+
+
 func _wood_button(b: Button) -> Button:
 	b.add_theme_stylebox_override("normal", _tex_box("btn_wood", 5))
 	b.add_theme_stylebox_override("hover", _tex_box("btn_wood", 5))
@@ -255,7 +273,15 @@ func _build_ui() -> void:
 	# Top bar
 	_tiled("wood_dark", Vector2(0, 0), Vector2(W, TOP_H))
 	_rect(Vector2(0, TOP_H - 4), Vector2(W, 4), Color(0.16, 0.08, 0.02))
-	honey_label = _label("", Vector2(16, 0), Vector2(300, TOP_H), 28)
+	var top_icon := TextureRect.new()
+	top_icon.texture = HONEY_ICON
+	top_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	top_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	top_icon.position = Vector2(12, TOP_H / 2 - 20)
+	top_icon.size = Vector2(40, 40)
+	top_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ui.add_child(top_icon)
+	honey_label = _label("", Vector2(56, 0), Vector2(260, TOP_H), 28)
 	honey_label.add_theme_color_override("font_color", HONEY)
 	wave_label = _label("", Vector2(230, 0), Vector2(290, TOP_H), 22, HORIZONTAL_ALIGNMENT_CENTER)
 	wave_label.add_theme_color_override("font_color", Color(1, 0.95, 0.85))
@@ -283,16 +309,32 @@ func _build_ui() -> void:
 	# The last few words found, newest first.
 	recent_label = _label("", Vector2(16, by + 104), Vector2(W - 190, 28), 19, HORIZONTAL_ALIGNMENT_LEFT)
 	recent_label.add_theme_color_override("font_color", Color(0.55, 0.36, 0.08))
+	# Big alerts right under the typed word, where the player is looking.
+	alert_panel = PanelContainer.new()
+	alert_panel.position = Vector2(16, by + 64)
+	alert_panel.size = Vector2(W - 32, 66)
+	alert_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	alert_label = Label.new()
+	alert_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	alert_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	alert_label.custom_minimum_size = Vector2(W - 56, 52)
+	alert_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	alert_label.add_theme_font_size_override("font_size", 26)
+	alert_label.add_theme_color_override("font_color", Color.WHITE)
+	alert_panel.add_child(alert_label)
+	alert_panel.visible = false
 	panel = PanelScript.new()
 	panel.position = Vector2(W / 2 - 170, by + 134)
 	panel.size = Vector2(340, 330)
 	panel.letter_pressed.connect(_on_letter)
 	ui.add_child(panel)
+	ui.add_child(alert_panel)
 	var py := by + 170
-	_button("Shuffle\n(1 honey)", Vector2(14, py), Vector2(170, 100), _shuffle, 20)
-	_button("Hint\n(5 honey)", Vector2(14, py + 116), Vector2(170, 100), _hint, 20)
+	_honey_icon(_button("Shuffle 1", Vector2(14, py), Vector2(170, 100), _shuffle, 22))
+	_honey_icon(_button("Hint 5", Vector2(14, py + 116), Vector2(170, 100), _hint, 22))
 	_button("Delete", Vector2(W - 184, py), Vector2(170, 100), _delete, 24)
-	_button("Enter", Vector2(W - 184, py + 116), Vector2(170, 100), _submit, 26)
+	enter_button = _honey_icon(_button("Enter", Vector2(W - 184, py + 116), Vector2(170, 100), _submit, 26))
+	enter_button.icon = null
 	go_button = _button("Release the wave", Vector2(110, 1280 - 78), Vector2(500, 66), _start_wave, 28)
 	mite_button = _button("Mite check (6 honey)", Vector2(170, FIELD_Y + 140), Vector2(380, 58), _mite_check, 22)
 	mite_button.visible = false
@@ -713,13 +755,9 @@ func _reset_wave_stats() -> void:
 func _begin_build() -> void:
 	phase = "build"
 	wave_index += 1
-	var picked := float(puzzle.found_this_wave.size()) / maxf(puzzle.words.size(), 1)
-	if buy_letters or picked >= D.FREE_PUZZLE_AT:
-		_next_puzzle()
-		result_label.text = "New letters!"
-	else:
-		result_label.text = "Same letters as yesterday."
-	buy_letters = false
+	# Fresh letters every morning, free (David).
+	_next_puzzle()
+	result_label.text = "New letters!"
 	_refresh_word()
 	_reset_wave_stats()
 	_start_dawn()
@@ -731,10 +769,13 @@ func _start_dawn() -> void:
 	dawn_left = D.DAWN_TIME
 	_grow_young()
 	_age_queen_cells()
+	for h in field.alive_hives():
+		h.sealed = false   # bees chew the propolis slit open again overnight
 	if wave_index + 1 >= D.BEETLE_DAY:
 		for h in field.alive_hives():
 			if h.beetle_frames().is_empty() and randf() < D.BEETLE_CHANCE and h.add_beetles():
 				_unlock("beetle")
+				alert("Hive beetles in Hive %d!" % (h.slot_index + 1), "danger", 4.0)
 				tip("beetles", [L.BEETLES])
 	tip("dawn_timer", [L.DAWN_TIMER])
 	_set_light(DAWN)
@@ -862,16 +903,8 @@ func _wave_cleared() -> void:
 	var next_wave: Dictionary = D.WAVES[wave_index + 1]
 	body += "\n\n[b]Tomorrow:[/b] " + _wave_preview(next_wave)
 	_set_light(Color(0.95, 0.72, 0.62))
-	var left: int = puzzle.words.size() - puzzle.found_this_wave.size()
-	body += "\n\n[b]Letters:[/b] %d words left in today's letters." % left
+	body += "\n\nFresh letters at dawn."
 	_show_overlay("Dusk, day %d" % (wave_index + 1), body, "Sleep till dawn", "next_wave")
-	buy_letters = false
-	if float(puzzle.found_this_wave.size()) / maxf(puzzle.words.size(), 1) < D.FREE_PUZZLE_AT:
-		overlay_alt.text = "Buy new letters for tomorrow ($%d)" % D.PUZZLE_COST
-		overlay_alt.visible = true
-	else:
-		body += " Picked clean: fresh letters tomorrow, free."
-		overlay_body.text = body
 
 
 func _wave_fact() -> String:
@@ -1155,11 +1188,20 @@ func _build(kind: String, w: String) -> String:
 			pending_flowers += 1
 			toast("Tap the meadow to plant your flower.", 2.5)
 			return label + "a flower to plant! Tap an open spot in the meadow."
-		"tower":
-			var t: Dictionary = field.add_tower(h)
-			field.float_text(h.position + Vector2(0, -70), "Wax Cannon!", Color(1, 0.9, 0.5), 26)
-			if t["new"]:
-				return ""
+		"propolis":
+			h.sealed = true
+			_unlock("propolis")
+			field.float_text(h.position + Vector2(0, -80), "Sealed with propolis!", Color(0.95, 0.7, 0.35), 24)
+			return ""
+		"alarm":
+			h.alarm = maxi(h.alarm, int(D.ALARM_STINGS.get(w.length(), 4)))
+			_unlock("alarm")
+			field.float_text(h.position + Vector2(0, -80), "Alarm call ready!", Color(1, 0.85, 0.3), 24)
+			return ""
+		"heatball":
+			h.heatballs += 1
+			_unlock("heatball")
+			field.float_text(h.position + Vector2(0, -80), "Heat ball ready!", Color(1, 0.55, 0.2), 24)
 			return ""
 		"queen":
 			# Royal jelly: the bees start raising a queen in a cell on a brood frame.
@@ -1203,7 +1245,7 @@ func _age_queen_cells() -> void:
 	for h in field.alive_hives():
 		match h.age_queen_cells():
 			"capped":
-				toast("A queen cell is capped in Hive %d! Open it and split." % (h.slot_index + 1), 3.5)
+				alert("Queen cell capped in Hive %d! Split it today." % (h.slot_index + 1), "info", 4.5)
 				tip("qcell_capped", [L.QCELL_CAPPED])
 			"swarm":
 				var leaving := int(ceil(field.bees_of(h, "worker") / 2.0))
@@ -1215,7 +1257,7 @@ func _age_queen_cells() -> void:
 						b.queue_free()
 						field.bees.erase(b)
 						gone += 1
-				toast("Hive %d swarmed! The old queen flew off with %d foragers." % [h.slot_index + 1, gone], 4.0)
+				alert("Hive %d swarmed! %d foragers flew off." % [h.slot_index + 1, gone], "danger", 4.5)
 				brian.say([L.SWARMED], true)
 
 
@@ -1233,8 +1275,8 @@ func _try_mate() -> String:
 		queens -= 1
 		var h: Node2D = field.selected_hive()
 		if h:
-			field.add_tower(h)
-		return "No room for a new hive, so she builds a Wax Cannon."
+			h.heatballs += 1
+		return "No room for a new hive, so her bees stand ready to heat-ball an attacker."
 	queens -= 1
 	field.swarm_ready = true
 	tip("swarm", [L.SWARM_READY])
@@ -1338,6 +1380,8 @@ func _debug_boxes() -> void:
 			h.draw_next_frame()
 		h.nurses = 2
 		h.honey = h.cap() * 0.7
+	if typeof(q) == TYPE_STRING and "calm" in q:
+		field.hold_spawns = true   # no critters, for screenshots
 	if typeof(q) == TYPE_STRING and "qcell" in q:
 		# A capped queen cell, ready to split.
 		field.hives[0].start_queen_cell()
@@ -1361,8 +1405,9 @@ func _open_hive() -> void:
 	hive_view.open(h, "Hive %d" % (h.slot_index + 1), {
 		"workers": field.bees_of(h, "worker"), "soldiers": field.bees_of(h, "soldier"),
 		"nurses": h.nurses, "drones": drones})
-	# Brian talks over the top of the 3D view while the hive is open.
-	brian.position.y = 240.0
+	# Brian shrinks to a strip under the hive panel so he never covers it.
+	brian.set_compact(true)
+	brian.position.y = 1280.0 - 107.0
 	sfx.play("tap")
 	_unlock("langstroth")
 	if tut_step == "hive":
@@ -1374,6 +1419,7 @@ func _open_hive() -> void:
 
 func _close_hive() -> void:
 	hive_view.visible = false
+	brian.set_compact(false)
 	brian.position.y = FIELD_Y + FieldScript.SIZE.y - 186
 	_refresh()
 	_tut_event("close")
@@ -1686,8 +1732,17 @@ func _on_field_event(kind: String, data: Dictionary) -> void:
 	match kind:
 		"wave_cleared":
 			_wave_cleared()
+		"incoming":
+			var en: String = D.ENEMIES[data["kind"]]["name"]
+			var px: float = data["pos"].x
+			var side := "the left" if px < FieldScript.SIZE.x * 0.33 else ("the right" if px > FieldScript.SIZE.x * 0.67 else "the top")
+			var plural := en + ("s" if data["kind"] in ["ant", "yellowjacket"] else "")
+			if data["kind"] == "bear":
+				alert("The BEAR is coming from %s!" % side, "danger", 5.0)
+			else:
+				alert("%s coming from %s!" % [plural if data["kind"] in ["ant", "yellowjacket"] else "A " + en.to_lower(), side], "danger")
 		"hive_destroyed":
-			toast("A hive has fallen!", 2.0)
+			alert("Hive %d has fallen!" % (data["slot"] + 1), "danger")
 			if data["left"] > 0:
 				tip("hive_fallen", [L.HIVE_FALLEN])
 			if data["left"] == 0:
@@ -1718,12 +1773,17 @@ func _on_field_event(kind: String, data: Dictionary) -> void:
 		"enemy_escaped":
 			honey_stolen += data["loot"]
 		"honey_stolen":
+			alert("Thieves took honey from Hive %d!" % (data["hive"] + 1), "danger")
 			tip("first_steal", [L.FIRST_STEAL])
 			_goal_progress("nosteal", 0)
+		"alarm":
+			tip("alarm_fired", [L.ALARM_FIRED])
+		"heatball":
+			tip("heat_fired", [L.HEAT_FIRED])
 		"varroa_arrived":
 			tip("varroa", L.VARROA, true)
 			_unlock("varroa")
-			toast("Varroa mites! Open the hive and check a brood frame.", 3.5)
+			alert("Varroa mites! Check a brood frame.", "danger", 4.0)
 		"mites_blocked":
 			toast("The mite treatment worked: no varroa this wave.", 3.0)
 		"nectar":
@@ -1737,6 +1797,29 @@ func _unlock(id: String) -> void:
 		return
 	unlocked[id] = true
 	guide_queue.append(id)
+
+
+## A big banner under the typed word. "danger" is red, anything else amber.
+func alert(t: String, kind := "info", secs := 3.5) -> void:
+	var now := Time.get_ticks_msec()
+	if now - int(alert_seen.get(t, -100000)) < 6000:
+		return
+	alert_seen[t] = now
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.72, 0.12, 0.06, 0.95) if kind == "danger" else Color(0.85, 0.52, 0.05, 0.95)
+	sb.border_color = Color(1, 0.95, 0.8)
+	sb.set_border_width_all(3)
+	sb.set_corner_radius_all(14)
+	sb.set_content_margin_all(6)
+	alert_panel.add_theme_stylebox_override("panel", sb)
+	alert_label.text = t
+	alert_panel.visible = true
+	alert_time = secs
+	alert_panel.pivot_offset = alert_panel.size / 2
+	alert_panel.scale = Vector2(1.15, 1.15)
+	create_tween().tween_property(alert_panel, "scale", Vector2.ONE, 0.25).set_trans(Tween.TRANS_BACK)
+	sfx.play("wave" if kind == "danger" else "bad")
+	_buzz(120 if kind == "danger" else 60)
 
 
 func toast(t: String, secs: float) -> void:
@@ -1818,7 +1901,7 @@ func _refresh() -> void:
 	if words_button and puzzle:
 		words_button.text = "Words %d/%d" % [puzzle.found_this_wave.size(), puzzle.words.size()]
 		words_button.visible = not (hive_view.visible or shop_view.visible or words_view.visible)
-	honey_label.text = "Honey %d  $%d" % [int(field.total_honey()), cash]
+	honey_label.text = "%d    $%d" % [int(field.total_honey()), cash]
 	wave_label.text = "%s, day %d / %d" % [D.SEASON, mini(wave_index + 1, D.WAVES.size()), D.WAVES.size()]
 	if phase == "build":
 		wave_label.text += "\nDawn  0:%02d" % int(ceil(dawn_left))
@@ -1838,17 +1921,19 @@ func _refresh() -> void:
 			"worker": [field.bees_of(h, "worker"), h.worker_cap()],
 			"young": [h.young + h.nurses, h.young + h.nurses + maxi(h.soldier_cap() - h.soldier_target - h.young, 0)],
 		}, pk)
-		var t := "[center]Hive %d   Honey %d/%d" % [h.slot_index + 1, int(h.honey), int(h.cap())]
-		var what := {"flower": "+1 flower to plant", "tower": "+1 Wax Cannon", "queen": "royal jelly: a queen cell"}
+		var t := "[center]Hive %d" % (h.slot_index + 1)
+		var what := {"flower": "+1 flower to plant", "propolis": "propolis: thieves can't get in today",
+			"alarm": "alarm call: every bee hits the next attacker", "heatball": "heat ball: cooks the next attacker",
+			"queen": "royal jelly: a queen cell"}
 		if what.has(pk):
 			t += "\n" + GOLD + what[pk] + END
-		if pk != "":
-			var c: float = D.WORD_COST.get(pk, 0.0)
-			if c > 0.0:
-				t += ("\n" if not what.has(pk) else "   ") + "[color=#ffc890]costs %s honey[/color]" % _num(c)
 		var extra: Array = []
-		if field.towers_of(h).size() > 0:
-			extra.append("Cannons %d" % field.towers_of(h).size())
+		if h.sealed:
+			extra.append("Sealed")
+		if h.alarm > 0:
+			extra.append("Alarm ready")
+		if h.heatballs > 0:
+			extra.append("Heat ball x%d" % h.heatballs)
 		if drones > 0:
 			extra.append("Drones %d" % drones)
 		if queens > 0:
@@ -1861,6 +1946,11 @@ func _refresh() -> void:
 		var sz := hive_card.get_combined_minimum_size()
 		var y: float = cp.y + 44.0 if h.position.y < 400.0 else cp.y - 150.0 - sz.y
 		hive_card.position = Vector2(clampf(cp.x - sz.x / 2.0, 8.0, W - 8.0 - sz.x), clampf(y, FIELD_Y + 70.0, FIELD_Y + FieldScript.SIZE.y - sz.y - 6.0))
+	# The word's honey price sits on Enter, like Shuffle and Hint.
+	if enter_button:
+		var pc: float = D.WORD_COST.get(_preview_kind(), 0.0)
+		enter_button.text = "Enter %s" % _num(pc) if pc > 0.0 else "Enter"
+		enter_button.icon = HONEY_ICON if pc > 0.0 else null
 	var want_card := card_time > 0.0 or _preview_kind() != ""
 	hive_card.visible = want_card and h != null and not (hive_view.visible or shop_view.visible or words_view.visible)
 	var busy := hive_view.visible or shop_view.visible or words_view.visible or overlay.visible
@@ -1877,6 +1967,10 @@ func _refresh() -> void:
 
 
 func _process(delta: float) -> void:
+	if alert_time > 0.0:
+		alert_time -= delta
+		if alert_time <= 0.0:
+			alert_panel.visible = false
 	if toast_time > 0.0:
 		toast_time -= delta
 		if toast_time <= 0.0:
@@ -1896,6 +1990,12 @@ func _process(delta: float) -> void:
 		for b in field.bees:
 			if is_instance_valid(b) and b.mites and not b.dead and is_instance_valid(b.hive):
 				b.hive.mites = true
+		# Frames full of honey: say so once, loudly.
+		for h in field.alive_hives():
+			var bound: bool = h.honey_bound()
+			if bound and not bound_seen.get(h, false):
+				alert("Hive %d's frames are full! Harvest or add comb." % (h.slot_index + 1), "info", 4.0)
+			bound_seen[h] = bound
 		# Small hive beetle larvae spoil honey through the day.
 		if not field.hold_spawns:
 			for h in field.alive_hives():
