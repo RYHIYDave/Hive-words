@@ -76,7 +76,15 @@ const WAVE_PHASE_FRACTION := 0.5
 ## Honey each word's bees or wax cost to raise. Honey only comes back in
 ## during the day (the wave), when foragers bring in nectar. Pangrams are free:
 ## the colony raises a queen on its own.
-const WORD_COST := {"young": 1.0, "soldier": 3.0, "worker": 2.0, "nurse": 3.0, "comb": 3.0, "flower": 2.0, "propolis": 3.0, "alarm": 4.0, "heatball": 5.0, "queen": 0.0}
+# Words lay eggs (David 19:06-19:14): 1 egg per letter, where one game egg is a
+# patch of 300 real cells. The queen also lays on her own every night. A deep
+# frame holds about 7,000 cells; each bee on screen stands for 2,000 real bees.
+const EGGS_PER_LETTER := 300
+const QUEEN_DAILY_EGGS := 1500
+const CELLS_PER_BROOD_FRAME := 7000
+const BEES_PER_UNIT := 2000
+const COMB_DRAW_COST := 3.0   # honey the bees spend drawing a frame on their own
+const WORD_COST := {"eggs": 1.0, "young": 1.0, "soldier": 3.0, "worker": 2.0, "nurse": 3.0, "comb": 3.0, "flower": 2.0, "propolis": 3.0, "alarm": 4.0, "heatball": 5.0, "queen": 0.0}
 
 # --- The day cycle: dawn (timed, hive work and shopping), day (foraging and
 # attacks, spelling the whole time), dusk (report, market, new letters).

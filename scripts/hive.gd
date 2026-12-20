@@ -18,7 +18,8 @@ var sealed := false          # propolis seal (8-letter word): thieves can't get 
 var alarm := 0               # stings each attacker near the hive takes when an alarm call fires
 var heatballs := 0           # heat balls waiting for an attacker
 var mites := false           # set by main: some of this hive's bees carry varroa
-var young := 0               # new bees (3-letter words): nurse today, become guards at the next dawn
+var young := 0               # nurse bees: hatched from eggs at dawn, become guards and foragers the next dawn
+var eggs := D.QUEEN_DAILY_EGGS   # eggs (real count) in the brood cells; they hatch at dawn
 var upgrades := {}           # shop items installed on this hive (ant_moat, ...)
 var trap_timer := 0.0
 var laying := 1.0           # how well her queen lays (1 = well mated); a slow layer re-hatches slower
@@ -291,6 +292,20 @@ func frame_fills() -> Dictionary:
 		out[k] = f
 		left -= f * D.HONEY_PER_HONEY_FRAME
 	return out
+
+
+## Empty brood cells the queen can lay in. A honey-bound hive has none.
+func egg_room() -> int:
+	if honey_bound():
+		return 0
+	return maxi(drawn_frames("brood") * D.CELLS_PER_BROOD_FRAME - eggs, 0)
+
+
+## Lays up to n eggs. Returns how many fit.
+func lay(n: int) -> int:
+	var k := mini(n, egg_room())
+	eggs += k
+	return k
 
 
 func cap() -> float:

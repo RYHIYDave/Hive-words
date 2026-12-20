@@ -325,14 +325,14 @@ func fire_wax(from: Vector2, target: Node2D, dmg: float) -> void:
 	fx_layer.add_child(f)
 
 
-func float_text(p: Vector2, t: String, c: Color = Color.WHITE, size: int = 22) -> void:
+func float_text(p: Vector2, t: String, c: Color = Color.WHITE, size: int = 22, life: float = 1.4) -> void:
 	var f: Node2D = FxScript.new()
 	f.kind = "text"
 	f.text = t
 	f.color = c
 	f.font_size = size
 	f.position = p
-	f.life = 1.4
+	f.life = life
 	fx_layer.add_child(f)
 
 

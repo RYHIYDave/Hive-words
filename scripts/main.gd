@@ -578,7 +578,7 @@ func _save_run() -> void:
 	var hives: Array = []
 	for h in field.alive_hives():
 		hives.append({"slot": h.slot_index, "boxes": h.boxes.duplicate(true), "honey": h.honey, "harm": h.harm,
-			"soldiers": h.soldier_target, "young": h.young, "nurses": h.nurses, "laying": h.laying,
+			"soldiers": h.soldier_target, "young": h.young, "eggs": h.eggs, "nurses": h.nurses, "laying": h.laying,
 			"upgrades": h.upgrades.duplicate(), "heatballs": h.heatballs, "alarm": h.alarm, "mites": h.mites,
 			"workers": field.bees_of(h, "worker")})
 	var planted: Array = []
@@ -623,6 +623,7 @@ func _restore_run() -> bool:
 		h.honey = float(hd["honey"])
 		h.harm = float(hd["harm"])
 		h.young = int(hd["young"])
+		h.eggs = int(hd.get("eggs", D.QUEEN_DAILY_EGGS))
 		h.nurses = int(hd["nurses"])
 		h.laying = float(hd["laying"])
 		h.upgrades = hd["upgrades"]
@@ -1242,7 +1243,7 @@ func _submit() -> void:
 		var h: Node2D = field.selected_hive()
 		if h:
 			h.add_honey(float(combo - 1))
-			field.float_text(h.position + Vector2(0, -100), "Combo x%d  +%d honey" % [combo, combo - 1], Color(1, 0.9, 0.3), 22 + combo * 2)
+			field.float_text(h.position + Vector2(0, -140), "Combo x%d  +%d honey" % [combo, combo - 1], Color(1, 0.9, 0.3), 22 + combo * 2)
 		tip("combo", [L.COMBO])
 	if pangram:
 		cash += D.PANGRAM_CASH
@@ -1252,7 +1253,7 @@ func _submit() -> void:
 	_goal_progress("words", words_this_wave)
 	_goal_progress("long", 1 if best_len_today >= _goal_need("long") else 0)
 	_goal_progress("combo", best_combo_today)
-	if kind in ["worker", "soldier", "nurse", "young"]:
+	if kind in ["worker", "soldier", "nurse", "young", "eggs"]:
 		_unlock("age_jobs")
 		_goal_progress("bees", 1, false)
 		bees_raised += 1
@@ -1291,6 +1292,15 @@ func _word_cost(w: String) -> float:
 	return float(D.WORD_COST.get(kind, 0.0))
 
 
+func _commas(n: int) -> String:
+	var s := str(n)
+	var out := ""
+	while s.length() > 3:
+		out = "," + s.substr(s.length() - 3) + out
+		s = s.substr(0, s.length() - 3)
+	return s + out
+
+
 func _num(x: float) -> String:
 	return str(int(x)) if is_equal_approx(x, roundf(x)) else "%.1f" % x
 
@@ -1310,7 +1320,23 @@ func _build(kind: String, w: String) -> String:
 		tips_seen["kind_" + kind] = true
 		_save_tips()
 		brian.say([L.FIRST_KIND[kind]])
+	# Every word lays eggs, 1 per letter (David 19:06). Long words add their bonus.
+	var laid: int = h.lay(int(w.length() * D.EGGS_PER_LETTER * h.laying))
+	if laid > 0:
+		field.float_text(h.position + Vector2(0, -105), "+%s eggs" % _commas(laid), Color(1, 0.92, 0.55), 26, 2.4)
 	match kind:
+		"eggs":
+			if laid == 0:
+				if h.honey_bound():
+					h.add_honey(paid)
+					if tip("honey_bound", [L.HONEY_BOUND]):
+						_point_hive(h)
+					return ""
+				return _overflow(h, paid)
+			if first:
+				_spotlight(h)
+			_card_pop("young")
+			return ""
 		"comb":
 			var at: Array = h.draw_next_frame()
 			if at.is_empty():
@@ -1388,18 +1414,36 @@ func _build(kind: String, w: String) -> String:
 	return label
 
 
-## Overnight, yesterday's young bees grow up and take guard duty.
+## Overnight the colony grows up a step (bees age into their jobs):
+## yesterday's nurses go out as guards and foragers, the eggs hatch into new
+## nurses, the queen lays the night's eggs, and a crowded hive draws comb.
 func _grow_young() -> void:
-	var grown := 0
+	var hatched := 0
 	for h in field.alive_hives():
-		var n: int = mini(h.young, h.soldier_cap() - h.soldier_target)
-		for i in n:
-			h.soldier_target += 1
-			field.spawn_bee(h, "soldier")
-		grown += h.young
+		# Nurses split between the door and the field; a full role spills
+		# into the other, and past both caps the oldest just die off.
+		for i in h.young:
+			var guard_first: bool = i % 2 == 0
+			var g_room: bool = h.soldier_target < h.soldier_cap()
+			var f_room: bool = field.bees_of(h, "worker") < h.worker_cap()
+			if g_room and (guard_first or not f_room):
+				h.soldier_target += 1
+				field.spawn_bee(h, "soldier")
+			elif f_room:
+				field.spawn_bee(h, "worker")
 		h.young = 0
-	if grown > 0:
-		tip("kind_soldier", [L.FIRST_KIND["soldier"]])
+		var units: int = int(round(float(h.eggs) / D.BEES_PER_UNIT))
+		h.young = units
+		hatched += units
+		h.eggs = 0
+		h.lay(int(D.QUEEN_DAILY_EGGS * h.laying))
+		# A crowded colony with honey to spare draws a new frame on its own.
+		var crowded: bool = h.population() >= (h.worker_cap() + h.soldier_cap()) * 0.8 or h.egg_room() < D.CELLS_PER_BROOD_FRAME / 2
+		if crowded and h.honey >= D.COMB_DRAW_COST + 2.0:
+			if not h.draw_next_frame().is_empty():
+				h.take_honey(D.COMB_DRAW_COST)
+	if hatched > 0:
+		tip("hatched", [L.HATCHED])
 
 
 func _toggle_goals() -> void:

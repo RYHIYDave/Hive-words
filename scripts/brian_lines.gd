@@ -20,6 +20,7 @@ const RETURNING := [
 
 # First time each word length pays off.
 const FIRST_KIND := {
+	"eggs": ["Eggs. She lays one in each cell, and in a few days it's a fat white larva the nurses feed round the clock.", "teaching"],
 	"young": ["New bee. Young ones nurse the brood first, then they guard the door.", "teaching"],
 	"worker": ["A forager. She'll bring home nectar and pollen till her wings wear out.", "wink"],
 	"soldier": ["A guard. She sniffs every bee at the door and stings what don't belong.", "stern"],
@@ -134,5 +135,6 @@ const STARVED := ["Some starved. Keep honey for 'em.", "sad"]
 
 const QUEEN_QUEST := ["Full up. Before we add room, let's find the queen.", "pointing"]
 
+const HATCHED := ["Overnight the brood hatched. Young bees start as nurses. Tomorrow they'll take the door and the field.", "pleased"]
 const NO_QCELL := ["Royal jelly, but no brood frame to raise a queen on.", "grumpy"]
 const NOT_MID_ATTACK := ["Not with critters about. Wait'll they're gone.", "alarmed"]

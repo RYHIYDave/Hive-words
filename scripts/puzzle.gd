@@ -114,14 +114,9 @@ static func kind_for(word: String, pangram: bool) -> String:
 	# buys a guard right now, for when trouble is already coming.
 	# Comb is only needed once the frames fill up, so drawing a new frame
 	# takes a longer 6-letter word.
-	if n <= 3:
-		return "young"
-	if n == 4:
-		return "worker"
-	if n == 5:
-		return "soldier"
-	if n == 6:
-		return "comb"
+	# Every word lays eggs (main._build); up to six letters that's all it does.
+	if n <= 6:
+		return "eggs"
 	# Seven plants a flower (a nectar source); eight or more builds a tower.
 	if n == 7:
 		return "flower"

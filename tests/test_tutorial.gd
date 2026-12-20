@@ -40,7 +40,7 @@ func _init() -> void:
 	expect(main.field.wave_clock == clock, "the sun waits during the walkthrough")
 	_spell(main, main._example(4))
 	expect(main.tut_step == "", "two words end the walkthrough")
-	expect(main.tips_seen.has("learn_young") and main.tips_seen.has("learn_worker"), "first 3- and 4-letter words explain themselves")
+	expect(main.tips_seen.has("learn_eggs"), "first 3- and 4-letter words explain themselves")
 	expect(not main.field.hold_spawns, "the day runs once it's done")
 	expect(main.field.spawn_queue.is_empty(), "no critters on day 1")
 	expect(main.tips_seen.has("tutorial"), "walkthrough remembered")

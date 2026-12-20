@@ -5,6 +5,7 @@ const TEX := {
 	"worker": preload("res://art/bees/top_forager.png"),
 	"soldier": preload("res://art/bees/top_worker2.png"),
 	"young": preload("res://art/bees/top_nurse2.png"),
+	"eggs": preload("res://art/bees/top_nurse2.png"),
 	"nurse": preload("res://art/bees/top_nurse.png"),
 	"queen": preload("res://art/bees/top_queen.png"),
 }
