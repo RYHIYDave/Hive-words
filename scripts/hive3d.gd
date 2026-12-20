@@ -51,6 +51,8 @@ var frames: Array = []          # [{node, box, frame, home: Transform3D, h}]
 var box_spans: Array = []       # [{bi, y, h}] where each box sits in the exploded stack
 var inspected := -1             # index into frames
 var busy := false
+var spin := 0.0                 # held frame turned around its upright, radians
+var show_tr := Transform3D()    # held frame's pose, facing the camera
 var crawlers: Array = []        # [{sprite, plane: Node3D, vel: Vector2, half: Vector2, queen}]
 var queen_frame := Vector2i(-1, -1)
 var mats := {}
@@ -433,6 +435,8 @@ func pull_out(i: int) -> void:
 	var dist := (L / 0.82) / (2.0 * tan(deg_to_rad(cam.fov * 0.5)) * _aspect())
 	var center := cam.global_position - cam.global_transform.basis.z * dist
 	var show := Transform3D(b, center - b * Vector3(0, fh / 2, 0))
+	show_tr = show
+	spin = 0.0
 	_populate(n, fr)
 	var t := create_tween()
 	t.tween_property(n, "transform", up, 0.35).set_trans(Tween.TRANS_SINE)
@@ -443,10 +447,40 @@ func pull_out(i: int) -> void:
 		frame_picked.emit(fr["box"], fr["frame"]))
 
 
+## Tap and drag turns the frame in your hands to see the other side (David 12:27).
+func spin_by(d: float) -> void:
+	if inspected < 0 or busy:
+		return
+	spin += d
+	_apply_spin(spin)
+
+
+## Let go: it settles on whichever side faces you most.
+func settle() -> void:
+	if inspected < 0 or busy:
+		return
+	var target := roundf(spin / PI) * PI
+	create_tween().tween_method(_apply_spin, spin, target, 0.2).set_trans(Tween.TRANS_SINE)
+	spin = target
+
+
+func _apply_spin(a: float) -> void:
+	if inspected < 0:
+		return
+	var n: Node3D = frames[inspected]["node"]
+	n.transform = Transform3D(show_tr.basis * Basis(Vector3.UP, a), show_tr.origin)
+
+
+## True while the back of the held frame faces the camera.
+func facing_back() -> bool:
+	return cos(spin) < 0.0
+
+
 func put_back() -> void:
 	if inspected < 0:
 		return
 	busy = true
+	spin = 0.0
 	var fr: Dictionary = frames[inspected]
 	var n: Node3D = fr["node"]
 	var up: Transform3D = fr["home"]
@@ -516,10 +550,20 @@ func _populate(n: Node3D, fr: Dictionary) -> void:
 			_crawler(plane, TEX_DRONE, half, false, BEE_SIZE * 1.15)
 	if Vector2i(fr["box"], fr["frame"]) == queen_frame:
 		_crawler(plane, TEX_QUEEN, half * 0.6, true, BEE_SIZE * 1.5)
+	# The other side has its own bees.
+	var back := Node3D.new()
+	back.name = "bees"
+	n.get_node("face_neg").add_child(back)
+	for i in maxi(n_workers * 2 / 3, 2):
+		_crawler(back, TEX_WORKERS[(i + 1) % 2], half, false, BEE_SIZE)
 
 
 func _clear_face_bees(n: Node3D) -> void:
-	var face := n.get_node_or_null("face_pos")
+	for side in ["face_pos", "face_neg"]:
+		_clear_side(n.get_node_or_null(side))
+
+
+func _clear_side(face: Node3D) -> void:
 	if face == null:
 		return
 	var old := face.get_node_or_null("bees")

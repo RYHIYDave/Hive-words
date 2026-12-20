@@ -78,7 +78,7 @@ const VARROA := [
 
 const HIVE_OPEN := [
 	["Easy, easy. Open it slow. This here's a [b]Langstroth hive[/b]: boxes stacked up, frames hangin' inside like files in a drawer.", "stern"],
-	["The bottom boxes are [b]deeps[/b]. Keep your [b]brood[/b] there, that's baby bees, and the colony grows. Honey frames store honey. Tap a frame to switch it.", "teaching"],
+	["The bottom boxes are [b]deeps[/b]. That's where the [b]brood[/b] is, baby bees. The bees decide what goes where, not you.", "teaching"],
 	["Real bees keep brood in the middle and honey around the edges and on top. Smart. Smarter than some beekeepers I know.", "chuckle"],
 ]
 const FIRST_SUPER := ["A [b]honey super[/b]. Shorter box, goes on top. There's a queen excluder under it, a grate she's too big to squeeze through, so it's honey only up there.", "thinking"]
@@ -93,7 +93,16 @@ const SWARMED := ["Dang it. Waited too long. The new queen hatched, and the old 
 const SWARM_READY := ["Tap a glowin' stand.", "teaching"]
 
 const NO_DRONES := ["No drones? She flew out to mate and came home with nobody. She'll lay, but slow. Spell words with a [b]repeated letter[/b] to raise drones before the next split.", "confused"]
-const SPLIT_DONE := ["There. New queen, her own brood, a little honey to get by. The old hive's lighter now, so build it back up. Takes a strong hive to make a split.", "pleased"]
+const SPLIT_DONE := [
+	["There. Two hives from one.", "pleased"],
+	["That's how you grow a bee yard, the old way. Split a strong hive, one at a time.", "proud"],
+]
+const QCELL_START := ["Royal jelly. They're raisin' a queen. Split 'em tomorrow.", "pleased"]
+const NUC_PLACED := ["Store-bought nuc. Fine. Splits are free, though.", "skeptical"]
+const GIFT_SUPER := [
+	["Here. Your first super. On me.", "warm"],
+	["Crowded bees swarm. Give 'em room up top for honey.", "teaching"],
+]
 
 const WIN := ["Well I'll be. You ran off a bear with a dictionary. ...I suppose you can come back tomorrow.", "laughing"]
 const LOSE := ["Hmph. Bees don't quit, and neither do beekeepers. Dust yourself off and try again.", "determined"]

@@ -35,15 +35,9 @@ func _init() -> void:
 	expect(h.drawn_frames() == D.FRAMES_PER_BOX, "fills every frame")
 	expect(h.draw_next_frame().is_empty(), "full hive draws nothing")
 
-	# Toggling a deep frame changes caps; storage shrinking spills honey.
-	h.honey = h.cap()
-	var before_cap: float = h.cap()
-	var lost: float = h.toggle_frame(0, 0)
-	expect(h.boxes[0]["frames"][0]["use"] == "brood", "honey frame toggled to brood")
-	expect(is_equal_approx(h.cap(), before_cap - 5.0), "brood frame stores less")
-	expect(is_equal_approx(lost, 5.0) and is_equal_approx(h.honey, h.cap()), "excess honey spilled")
-	expect(h.worker_cap() == 6, "brood frame raises worker cap")
-	expect(is_zero_approx(h.toggle_frame(0, 0)), "toggling back loses nothing")
+	# No super yet: the bees keep honey in the brood box.
+	h.honey = 0.0
+	expect(h.rebalance() == 0, "no super, no honey moves up")
 
 	# Boxes: deeps stack under supers, with limits.
 	expect(h.add_box("super"), "add a super")
@@ -54,10 +48,19 @@ func _init() -> void:
 	expect(h.total_frames() == 4 * D.FRAMES_PER_BOX, "four boxes of frames")
 	at = h.draw_next_frame()
 	expect(at[0] == 1, "new comb goes in the lower empty box first")
-	# Supers are honey only.
-	h.boxes[2]["frames"][0]["drawn"] = true
-	h.toggle_frame(2, 0)
-	expect(h.boxes[2]["frames"][0]["use"] == "honey", "super frames stay honey")
+	# With drawn comb in a super, the bees move honey up and the queen lays
+	# in the deep frames they freed; the outer two stay honey.
+	var brood_before: int = h.drawn_frames("brood")
+	h.honey = 0.0
+	h.boxes[3]["frames"][0]["drawn"] = true
+	var turned: int = h.rebalance()
+	expect(turned > 0 and h.drawn_frames("brood") == brood_before + turned, "honey moves up, brood grows (%d)" % turned)
+	expect(h.boxes[0]["frames"][0]["use"] == "honey" and h.boxes[0]["frames"][7]["use"] == "honey", "outer deep frames stay honey")
+	var b2 := HiveScript.new()
+	b2.add_box("super")
+	b2.boxes[1]["frames"][3]["drawn"] = true
+	b2.honey = b2.cap()
+	expect(b2.rebalance() == 0, "a full hive can't move honey up until there's room")
 
 	# A new swarm hive starts small.
 	var s: Node2D = HiveScript.new()

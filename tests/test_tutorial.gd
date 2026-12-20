@@ -49,12 +49,32 @@ func _init() -> void:
 	h.age_queen_cells()
 	var hives_before: int = main.field.alive_hives().size()
 	main._open_hive()
-	main._on_frame_action(at[0], at[1], "split")
-	expect(main.field.swarm_ready, "tapping a capped queen cell readies a split")
+	expect(main.hive_view.quest == "split", "a capped queen cell starts the split walkthrough")
+	main.hive_view.held = Vector2i(at[0], at[1])
+	main.hive_view.action = "split"
+	main.hive_view._on_action()
+	expect(main.hive_view.quest == "split_pick", "splitting asks which frames go along")
+	for bi in h.boxes.size():
+		for fi in h.boxes[bi]["frames"].size():
+			main.hive_view._toggle_pick(Vector2i(bi, fi))
+	var sent: int = main.hive_view.picks.size()
+	expect(sent >= 1 and sent <= 3, "a few brood and honey frames picked (%d)" % sent)
+	var drawn_before: int = h.drawn_frames()
+	main.hive_view._on_action()
+	expect(main.field.swarm_ready, "moving the frames readies a split")
 	expect(not main.hive_view.visible, "the hive closes so you can pick a stand")
 	main._place_swarm(main.field.empty_slots()[0])
 	expect(main.field.alive_hives().size() == hives_before + 1, "the split makes a new hive")
 	expect(h.queen_cells().is_empty(), "the queen-cell frame moved to the new hive")
+	expect(h.drawn_frames() == drawn_before - 1 - sent, "the picked frames left the old hive")
+	# A store-bought nuc lands on an empty stand.
+	if not main.field.empty_slots().is_empty():
+		var n_before: int = main.field.alive_hives().size()
+		main.cash = 200
+		main._on_buy("nuc")
+		expect(main.field.swarm_ready and main.nuc_coming, "a nuc waits for a stand")
+		main._place_swarm(main.field.empty_slots()[0])
+		expect(main.field.alive_hives().size() == n_before + 1, "the nuc makes a new hive")
 	# Harvest: a full hive sells a capped frame for cash; honey-bound blocks new bees.
 	var hh: Node2D = main.field.hives[0]
 	for i in 4:
@@ -101,8 +121,10 @@ func _init() -> void:
 			expect(hv.quest == "find_queen", "after the parts: find the queen")
 			hv._on_picked(hv.model.queen_frame.x, hv.model.queen_frame.y)
 			expect(hv.quest == "queen", "her frame shows the queen")
+		var boxes_before: int = main.field.hives[0].boxes.size()
 		hv._finish_quest()
 		expect(hv.quest == "", "walkthrough done")
+		expect(main.field.hives[0].boxes.size() == boxes_before + 1, "Brian hands over a super after the queen")
 	main._close_hive()
 	# Long-word defenses fire when an attacker comes near the hive.
 	var dh: Node2D = main.field.hives[0]

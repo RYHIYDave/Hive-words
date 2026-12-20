@@ -42,7 +42,7 @@ const RULES := (
 	+ "7 letters: a [b]flower[/b] to plant. 8: a [b]propolis seal[/b] (no thieves today). 9-10: an [b]alarm call[/b]. 11+: a [b]heat ball[/b]\n"
 	+ "Pangram (all 7 letters): a new [b]queen[/b]. Tap an empty stand to split the hive: she moves in with frames of brood and honey from the selected hive. Words with a repeated letter raise [b]drones[/b]: she mates with up to 3 of them, and the more she meets, the faster she lays.\n\n"
 	+ "Your [b]bees[/b] are the hive's health: attackers kill bees, and a hive with no bees is lost. [b]Honey[/b] is their food (they eat every night) and your money. Lose every hive and the run is over. Survive 10 waves and the black bear to win.\n\n"
-	+ "Tap a hive to choose where new bees go. Tap it again to open it and set frames to brood or honey. At dawn the [b]Shop[/b] sells honey and buys boxes, medicine and gear."
+	+ "Tap a hive to choose where new bees go. Tap it again to open it and look at the frames. At dawn the [b]Shop[/b] sells honey and buys boxes, medicine and gear."
 )
 const KIND_LABEL := {
 	"comb": "Wax comb", "worker": "Forager bee", "soldier": "Guard bee", "flower": "Flower",
@@ -63,6 +63,7 @@ var current := ""
 var credit := {}              # half-credit from words spelled during waves
 var queens := 0
 var drones := 0
+var nuc_coming := false     # a store-bought nuc waits for a stand
 var split_from: Array = []   # [hive, box, frame] of the queen cell going into a split
 var mailed_queens := 0   # shop queens arrive already mated
 var words_total := 0
@@ -360,6 +361,7 @@ func _build_ui() -> void:
 	hive_view.frame_action.connect(_on_frame_action)
 	hive_view.add_box.connect(_on_add_box)
 	hive_view.closed.connect(_close_hive)
+	hive_view.quest_done.connect(_on_queen_found)
 	shop_button = _wood_button(_button("Shop", Vector2(W - 134, FIELD_Y + 12), Vector2(120, 50), _open_shop, 20))
 	shop_view = ShopViewScript.new()
 	ui.add_child(shop_view)
@@ -769,6 +771,8 @@ func _start_dawn() -> void:
 	dawn_left = D.DAWN_TIME
 	_grow_young()
 	_age_queen_cells()
+	for h in field.alive_hives():
+		h.rebalance()
 	for h in field.alive_hives():
 		h.sealed = false   # bees chew the propolis slit open again overnight
 	if wave_index + 1 >= D.BEETLE_DAY:
@@ -1194,9 +1198,10 @@ func _build(kind: String, w: String) -> String:
 			var at: Array = h.start_queen_cell()
 			if at.is_empty():
 				toast("Pangram! But there's no brood frame to raise a queen on.", 3.0)
-				return label + "pangram! No brood frame for a queen cell. Set a frame to brood."
+				return label + "pangram! No brood frame for a queen cell yet."
 			field.float_text(h.position + Vector2(0, -80), "PANGRAM! Royal jelly!", Color(1, 0.95, 0.4), 30)
-			toast("Pangram! Royal jelly in a queen cell. It's capped by morning.", 3.0)
+			alert("Royal jelly! A queen cell", "info", 4.0)
+			tip("qcell_start", [L.QCELL_START])
 			_card_pop("comb", at)
 			return ""
 	return label
@@ -1230,8 +1235,8 @@ func _age_queen_cells() -> void:
 		match h.age_queen_cells():
 			"capped":
 				alert("Queen cell capped in Hive %d! Split it today." % (h.slot_index + 1), "info", 4.5)
-				if tip("qcell_capped", [L.QCELL_CAPPED]):
-					_point_hive(h)
+				tip("qcell_capped", [L.QCELL_CAPPED])
+				_point_hive(h)
 			"swarm":
 				var leaving := int(ceil(field.bees_of(h, "worker") / 2.0))
 				var gone := 0
@@ -1273,6 +1278,9 @@ func _try_mate() -> String:
 ## into an empty box along with frames of brood and honey (and the bees on
 ## them) lifted out of the selected hive.
 func _place_swarm(slot: int) -> void:
+	if nuc_coming:
+		_place_nuc(slot)
+		return
 	var parent: Node2D = field.selected_hive()
 	var from_cell: bool = not split_from.is_empty() and is_instance_valid(split_from[0]) and split_from[0].alive
 	if from_cell:
@@ -1280,16 +1288,26 @@ func _place_swarm(slot: int) -> void:
 	var brood := 0
 	var honey_frames := 0
 	var start := 6.0
+	var from_parent: Node2D = null
 	if parent:
 		var before_cap: float = parent.cap()
 		var before_honey: float = parent.honey
 		if from_cell:
-			# The frame with the capped queen cell goes over, plus one more of brood.
+			# The frame with the capped queen cell goes over, plus the brood and
+			# honey frames the player picked to send along.
 			parent.take_frame(split_from[1], split_from[2])
-			brood = 1 + parent.take_frames("brood", D.SPLIT_BROOD_FRAMES - 1)
+			brood = 1
+			for at in split_from[3]:
+				var use: String = parent.boxes[at.x]["frames"][at.y]["use"]
+				parent.take_frame(at.x, at.y)
+				if use == "brood":
+					brood += 1
+				else:
+					honey_frames += 1
+			from_parent = parent
 		else:
 			brood = parent.take_frames("brood", D.SPLIT_BROOD_FRAMES)
-		honey_frames = parent.take_frames("honey", D.SPLIT_HONEY_FRAMES)
+			honey_frames = parent.take_frames("honey", D.SPLIT_HONEY_FRAMES)
 		# Honey on the moved frames goes with them.
 		var moved_cap: float = before_cap - parent.cap()
 		start = before_honey * moved_cap / maxf(before_cap, 1.0)
@@ -1321,9 +1339,39 @@ func _place_swarm(slot: int) -> void:
 	field.swarm_ready = false
 	field.select_hive(h)
 	sfx.play("queen")
-	toast("Split! %d brood and %d honey frames moved over. %s" % [brood, honey_frames, mate_msg], 4.0)
-	tip("split_done", [L.SPLIT_DONE])
+	alert("New hive!", "info", 3.5)
+	toast(mate_msg, 3.0)
+	if from_parent:
+		# Show the frames going over, one by one.
+		var kinds: Array = ["queen"]
+		for i in brood - 1:
+			kinds.append("brood")
+		for i in honey_frames:
+			kinds.append("honeyframe")
+		for i in kinds.size():
+			_fly_between(kinds[i], from_parent, h, 0.25 * i)
+	tip("split_done", L.SPLIT_DONE, true)
 	_try_mate()
+	_refresh()
+
+
+## A store-bought nuc: a little starter colony with a mated queen.
+func _place_nuc(slot: int) -> void:
+	nuc_coming = false
+	field.swarm_ready = false
+	var h: Node2D = field.found_hive(slot, 0.0)
+	h.setup_split(D.NUC_BROOD_FRAMES, D.NUC_HONEY_FRAMES)
+	h.honey = minf(D.NUC_HONEY, h.cap())
+	h.laying = 1.0
+	h.nurses = 1
+	h.soldier_target = 1
+	field.spawn_bee(h, "soldier")
+	for i in 2:
+		field.spawn_bee(h, "worker")
+	field.select_hive(h)
+	sfx.play("queen")
+	alert("New hive!", "info", 3.5)
+	tip("nuc", [L.NUC_PLACED])
 	_refresh()
 
 
@@ -1400,6 +1448,8 @@ func _open_hive() -> void:
 	if queen_quest:
 		queen_quest = false
 		hive_view.start_quest()
+	else:
+		hive_view.start_split_quest()
 	pointer_was = pointer.visible
 	pointer.visible = false
 	sfx.play("tap")
@@ -1407,6 +1457,20 @@ func _open_hive() -> void:
 	if tut_step == "hive":
 		_tut_event("open")
 	_refresh()
+
+
+## After "find the queen", Brian hands over your first honey super (David 12:20).
+func _on_queen_found() -> void:
+	var h: Node2D = hive_view.hive
+	if h == null or not h.alive or tips_seen.has("gift_super"):
+		return
+	if h.can_add("super"):
+		h.add_box("super")
+		hive_view.rebuild()
+		sfx.play("queen")
+	alert("Brian's gift: a honey super!", "info", 4.0)
+	tips_seen["first_super"] = true
+	tip("gift_super", L.GIFT_SUPER)
 
 
 func _close_hive() -> void:
@@ -1419,27 +1483,9 @@ func _close_hive() -> void:
 	_tut_event("close")
 
 
-func _on_frame_tapped(bi: int, fi: int) -> void:
-	var h: Node2D = hive_view.hive
-	if h == null or not h.alive:
-		return
-	if h.boxes[bi]["type"] != "deep":
-		hive_view.flash("Supers hold honey only.")
-		sfx.play("bad")
-		return
-	if h.boxes[bi]["frames"][fi].has("qcell"):
-		hive_view.flash("Keep the queen cell frame as brood.")
-		sfx.play("bad")
-		return
-	var lost: float = h.toggle_frame(bi, fi)
-	var f: Dictionary = h.boxes[bi]["frames"][fi]
-	sfx.play("tap")
-	var msg := "Now a %s frame." % f["use"]
-	if lost > 0.0:
-		msg += " %d honey spilled." % int(round(lost))
-	hive_view.frame_changed()
-	hive_view.flash(msg)
-	_refresh()
+## Frames aren't the beekeeper's to assign; the bees decide (David 12:24).
+func _on_frame_tapped(_bi: int, _fi: int) -> void:
+	pass
 
 
 ## The held frame's special job (see hive_view._action_for).
@@ -1448,17 +1494,17 @@ func _on_frame_action(bi: int, fi: int, kind: String) -> void:
 	if h == null or not h.alive:
 		return
 	match kind:
-		"split":
+		"split_go":
 			if field.empty_slots().is_empty() or field.alive_hives().size() >= D.MAX_HIVES:
 				hive_view.flash("No empty stand for a new hive.")
 				sfx.play("bad")
 				return
-			split_from = [h, bi, fi]
+			split_from = [h, bi, fi, hive_view.picks.duplicate()]
 			field.select_hive(h)
 			field.swarm_ready = true
 			_close_hive()
 			tip("swarm", [L.SWARM_READY])
-			toast("Tap a glowing stand to start the new hive.", 3.0)
+			alert("Tap a glowing stand", "info", 4.0)
 			return
 		"harvest":
 			var amount: float = minf(h.honey, D.HONEY_PER_HONEY_FRAME)
@@ -1551,6 +1597,11 @@ func _shop_state(id: String) -> String:
 		"mite_treatment":
 			if field.mite_shield:
 				return "Ready"
+		"nuc":
+			if field.swarm_ready:
+				return "Waiting"
+			if field.empty_slots().is_empty() or field.alive_hives().size() >= D.MAX_HIVES:
+				return "No stand"
 		"new_queen":
 			if field.swarm_ready or queens > 0:
 				return "Waiting"
@@ -1622,6 +1673,10 @@ func _on_buy(id: String) -> void:
 			mailed_queens += 1
 			msg = _try_mate()
 			_unlock("queen")
+		"nuc":
+			nuc_coming = true
+			field.swarm_ready = true
+			msg = "Your nuc's here. Tap a glowing stand."
 		"bear_fence":
 			field.upgrades["bear_fence"] = true
 			msg = "Electric fence up around the bee yard. Let 'em try."
@@ -1865,6 +1920,25 @@ func _fly_to_hive(kind: String, h: Node2D) -> void:
 		var p := create_tween()
 		p.tween_property(h, "scale", Vector2(1.12, 1.12), 0.08)
 		p.tween_property(h, "scale", Vector2.ONE, 0.18))
+
+
+## A frame or the queen flying from one hive to another (a split).
+func _fly_between(kind: String, a: Node2D, b: Node2D, delay: float) -> void:
+	var f: Control = FlyIconScript.new()
+	f.kind = kind
+	f.modulate.a = 0.0
+	ui.add_child(f)
+	f.position = field.position + a.position - Vector2(32, 70)
+	var end: Vector2 = field.position + b.position - Vector2(32, 70)
+	var t := create_tween()
+	t.tween_interval(delay)
+	t.tween_property(f, "modulate:a", 1.0, 0.1)
+	t.tween_property(f, "position", end, 0.7).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN_OUT)
+	t.tween_callback(func():
+		f.queue_free()
+		var p := create_tween()
+		p.tween_property(b, "scale", Vector2(1.1, 1.1), 0.08)
+		p.tween_property(b, "scale", Vector2.ONE, 0.15))
 
 
 func _color_word() -> void:

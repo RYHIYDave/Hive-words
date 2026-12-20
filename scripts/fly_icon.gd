@@ -32,6 +32,18 @@ func _draw() -> void:
 		"comb":
 			for o in [Vector2(0, 0), Vector2(17, 10), Vector2(-17, 10), Vector2(0, -20), Vector2(17, -10), Vector2(-17, -10), Vector2(0, 20)]:
 				_hex(c + o, 11.0, Color(1, 0.78, 0.2), Color(0.75, 0.48, 0.08))
+		"brood", "honeyframe":
+			# A frame: wooden top bar over a sheet of comb.
+			var fill := Color(0.83, 0.6, 0.3) if kind == "brood" else Color(1, 0.8, 0.25)
+			var edge := Color(0.6, 0.38, 0.12)
+			draw_rect(Rect2(c + Vector2(-28, -22), Vector2(56, 7)), Color(0.5, 0.32, 0.14))
+			draw_rect(Rect2(c + Vector2(-24, -15), Vector2(48, 36)), Color(0.95, 0.85, 0.6))
+			for row in 4:
+				for col in 5:
+					var o := Vector2(-18 + col * 9 + (4.5 if row % 2 else 0.0), -9 + row * 8)
+					if absf(o.x) < 22:
+						_hex(c + o, 4.6, fill, edge)
+			draw_rect(Rect2(c + Vector2(-24, -15), Vector2(48, 36)), Color(0.5, 0.32, 0.14), false, 2.0)
 		"flower":
 			for i in 6:
 				var a := TAU * i / 6.0

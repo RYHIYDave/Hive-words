@@ -184,6 +184,7 @@ func draw_next_frame() -> Array:
 		for fi in _centre_out(frames.size()):
 			if not frames[fi]["drawn"]:
 				frames[fi]["drawn"] = true
+				rebalance()
 				return [bi, fi]
 	return []
 
@@ -197,17 +198,41 @@ static func _centre_out(n: int) -> Array:
 	return out
 
 
-## Switches a deep frame between brood and honey. Supers are honey only.
-## Returns honey lost if storage shrank below what the hive holds.
-func toggle_frame(bi: int, fi: int) -> float:
-	var box: Dictionary = boxes[bi]
-	if box["type"] != "deep":
-		return 0.0
-	var f: Dictionary = box["frames"][fi]
-	f["use"] = "honey" if f["use"] == "brood" else "brood"
-	var lost := maxf(honey - cap(), 0.0)
-	honey -= lost
-	return lost
+## The bees decide what each frame holds, not the beekeeper (David 12:24).
+## Once a super has drawn comb, they move honey up out of the brood box,
+## one frame at a time (as long as the honey still fits), and the queen
+## lays in the frames they cleared. The outer two frames of a deep stay honey.
+## Returns how many frames turned to brood.
+func rebalance() -> int:
+	var turned := 0
+	while true:
+		var super_room := 0
+		for b in boxes:
+			if b["type"] == "super":
+				for f in b["frames"]:
+					if f["drawn"]:
+						super_room += 1
+		if super_room == 0:
+			return turned
+		var pick := Vector2i(-1, -1)
+		for bi in boxes.size():
+			if boxes[bi]["type"] != "deep" or pick.x >= 0:
+				continue
+			var fr: Array = boxes[bi]["frames"]
+			for fi in _centre_out(fr.size()):
+				if fi == 0 or fi == fr.size() - 1:
+					continue
+				if fr[fi]["drawn"] and fr[fi]["use"] == "honey":
+					pick = Vector2i(bi, fi)
+					break
+		if pick.x < 0:
+			return turned
+		# Only if the honey still fits once this frame holds brood instead.
+		if honey > cap() - (D.HONEY_PER_HONEY_FRAME - D.HONEY_PER_BROOD_FRAME):
+			return turned
+		boxes[pick.x]["frames"][pick.y]["use"] = "brood"
+		turned += 1
+	return turned
 
 
 ## How full each honey frame is, 0..1. Bees fill honey frames one at a

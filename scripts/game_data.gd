@@ -38,6 +38,9 @@ const BASE_SOLDIER_CAP := 3       # + drawn brood frames
 const TOWERS_PER_HIVE := 2
 const SPLIT_BROOD_FRAMES := 2     # frames a split takes from the parent hive
 const SPLIT_HONEY_FRAMES := 2
+const NUC_BROOD_FRAMES := 3        # a store-bought nucleus colony
+const NUC_HONEY_FRAMES := 2
+const NUC_HONEY := 15.0
 # A new queen flies out to mate with drones before she lays. Each drone she
 # meets (up to DRONES_FOR_MATING) makes her lay faster; with none she lays at
 # POOR_MATING_LAYING of the normal rate.
@@ -120,6 +123,8 @@ const SHOP := [
 	 "desc": "Kills varroa mites on every worker now, and keeps them off for the next wave."},
 	{"id": "wasp_trap", "name": "Yellowjacket trap", "price": 18, "scope": "hive", "once": true,
 	 "desc": "A bait trap by the hive catches a yellowjacket every few seconds."},
+	{"id": "nuc", "name": "Nuc colony", "price": 90, "scope": "apiary", "once": false,
+	 "desc": "A starter hive: 5 frames of bees, brood and honey with a mated queen. Quicker than a split, but splits are free."},
 	{"id": "new_queen", "name": "Mated queen (mail order)", "price": 60, "scope": "apiary", "once": false,
 	 "desc": "Beekeepers really do buy queens by mail. Use her to split a hive into an empty stand."},
 	{"id": "bear_fence", "name": "Electric bear fence", "price": 150, "scope": "apiary", "once": true,
