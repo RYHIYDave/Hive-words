@@ -203,8 +203,37 @@ static func _centre_out(n: int) -> Array:
 ## one frame at a time (as long as the honey still fits), and the queen
 ## lays in the frames they cleared. The outer two frames of a deep stay honey.
 ## Returns how many frames turned to brood.
-func rebalance() -> int:
+## Swaps two frames in a box: the beekeeper arranging, not deciding.
+func move_frame(bi: int, from: int, to: int) -> void:
+	var fr: Array = boxes[bi]["frames"]
+	var f: Dictionary = fr[from]
+	fr[from] = fr[to]
+	fr[to] = f
+
+
+## Opening up the brood nest: drawn comb with no honey in it, right beside
+## brood in a deep, gets laid in by the queen. Bees keep honey to the edges.
+func _open_nest() -> int:
 	var turned := 0
+	var fills := frame_fills()
+	for bi in boxes.size():
+		if boxes[bi]["type"] != "deep":
+			continue
+		var fr: Array = boxes[bi]["frames"]
+		var was_brood: Array = fr.map(func(x): return x["drawn"] and x["use"] == "brood")
+		for fi in range(1, fr.size() - 1):   # the outer two stay honey
+			var f: Dictionary = fr[fi]
+			if not f["drawn"] or f["use"] != "honey" or fills.get(Vector2i(bi, fi), 0.0) > 0.1:
+				continue
+			var by_brood: bool = was_brood[fi - 1] or was_brood[fi + 1]
+			if by_brood and honey <= cap() - (D.HONEY_PER_HONEY_FRAME - D.HONEY_PER_BROOD_FRAME):
+				f["use"] = "brood"
+				turned += 1
+	return turned
+
+
+func rebalance() -> int:
+	var turned := _open_nest()
 	while true:
 		var super_room := 0
 		for b in boxes:
@@ -239,18 +268,20 @@ func rebalance() -> int:
 ## time: brood-box honey frames first, then supers, each box from the middle
 ## out (David: frames should look different as they fill).
 func frame_fills() -> Dictionary:
+	# Each frame keeps its place in the filling order ("rank") when the
+	# beekeeper moves it, so a full frame moved to the edge stays full and an
+	# empty one moved to the middle stays empty (David 12:58).
 	var order: Array = []
-	for pass_type in ["deep", "super"]:
-		for bi in boxes.size():
-			if boxes[bi]["type"] != pass_type:
-				continue
-			var fr: Array = boxes[bi]["frames"]
-			var idx: Array = range(fr.size())
-			var mid := (fr.size() - 1) / 2.0
-			idx.sort_custom(func(a, b): return absf(a - mid) < absf(b - mid))
-			for fi in idx:
-				if fr[fi]["drawn"] and fr[fi]["use"] == "honey":
-					order.append(Vector2i(bi, fi))
+	for bi in boxes.size():
+		var fr: Array = boxes[bi]["frames"]
+		var mid := (fr.size() - 1) / 2.0
+		for fi in fr.size():
+			if not fr[fi].has("rank"):
+				var sup := 1 if boxes[bi]["type"] == "super" else 0
+				fr[fi]["rank"] = sup * 10000 + bi * 100 + absf(fi - mid) * 10.0 + fi * 0.01
+			if fr[fi]["drawn"] and fr[fi]["use"] == "honey":
+				order.append(Vector2i(bi, fi))
+	order.sort_custom(func(a, b): return boxes[a.x]["frames"][a.y]["rank"] < boxes[b.x]["frames"][b.y]["rank"])
 	# Brood frames hold a little honey too (the arch over the brood);
 	# the rest goes into honey frames.
 	var left := maxf(honey - drawn_frames("brood") * D.HONEY_PER_BROOD_FRAME * 0.5, 0.0)
@@ -267,7 +298,7 @@ func cap() -> float:
 
 
 func worker_cap() -> int:
-	return D.BASE_WORKER_CAP + drawn_frames("brood")
+	return D.BASE_WORKER_CAP + 2 * drawn_frames("brood")
 
 
 ## Nurses work the brood frames: one per drawn brood frame.
@@ -281,7 +312,7 @@ func rehatch_interval() -> float:
 
 
 func soldier_cap() -> int:
-	return D.BASE_SOLDIER_CAP + drawn_frames("brood")
+	return D.BASE_SOLDIER_CAP + 2 * drawn_frames("brood")
 
 
 ## Adds honey, returns how much was wasted because the comb was full.

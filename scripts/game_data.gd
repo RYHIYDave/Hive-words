@@ -33,8 +33,9 @@ const NEW_HIVE_DRAWN := [1, 2, 3, 4]  # a fresh swarm: 2 brood + 2 honey frames
 const BEE_LIFE := 6.0         # harm to the colony that costs one bee
 const FOOD_PER_BEE := 0.3     # honey each bee eats overnight; short = bees starve
 const MAX_HIVES := 4              # prototype: one hive per slot on the map
-const BASE_WORKER_CAP := 3        # + drawn brood frames
-const BASE_SOLDIER_CAP := 3       # + drawn brood frames
+const BASE_WORKER_CAP := 5        # + 2 per drawn brood frame (David 13:00: caps felt tiny)
+const BASE_SOLDIER_CAP := 5       # + 2 per drawn brood frame
+const OVERFLOW_NECTAR := 1.0      # a bee word at a full hive brings in nectar instead
 const TOWERS_PER_HIVE := 2
 const SPLIT_BROOD_FRAMES := 2     # frames a split takes from the parent hive
 const SPLIT_HONEY_FRAMES := 2

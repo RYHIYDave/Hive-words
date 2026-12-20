@@ -24,7 +24,7 @@ func _init() -> void:
 	expect(h.drawn_frames() == 5, "five frames drawn")
 	expect(h.drawn_frames("brood") == 2, "two brood frames")
 	expect(is_equal_approx(h.cap(), 40.0), "storage 40 (got %s)" % h.cap())
-	expect(h.worker_cap() == 5 and h.soldier_cap() == 5, "bee caps 5/5")
+	expect(h.worker_cap() == 9 and h.soldier_cap() == 9, "bee caps 9/9")
 
 	# Comb draws centre-out in the bottom box.
 	var at: Array = h.draw_next_frame()
@@ -36,8 +36,8 @@ func _init() -> void:
 	expect(h.draw_next_frame().is_empty(), "full hive draws nothing")
 
 	# No super yet: the bees keep honey in the brood box.
-	h.honey = 0.0
-	expect(h.rebalance() == 0, "no super, no honey moves up")
+	h.honey = h.cap()
+	expect(h.rebalance() == 0, "no super and no empty comb: nothing changes")
 
 	# Boxes: deeps stack under supers, with limits.
 	expect(h.add_box("super"), "add a super")
@@ -61,6 +61,23 @@ func _init() -> void:
 	b2.boxes[1]["frames"][3]["drawn"] = true
 	b2.honey = b2.cap()
 	expect(b2.rebalance() == 0, "a full hive can't move honey up until there's room")
+
+	# Moving frames: a full honey frame keeps its honey when moved, and empty
+	# comb moved in beside the brood gets laid in.
+	var m := HiveScript.new()
+	for fi in 8:
+		m.boxes[0]["frames"][fi]["drawn"] = true
+	m.boxes[0]["frames"][3]["use"] = "brood"
+	m.boxes[0]["frames"][4]["use"] = "brood"
+	for fi in [0, 1, 2, 5, 6, 7]:
+		m.boxes[0]["frames"][fi]["use"] = "honey"
+	m.honey = D.HONEY_PER_HONEY_FRAME * 2.0 + 2.0 * D.HONEY_PER_BROOD_FRAME * 0.5
+	var f0: Dictionary = m.frame_fills()
+	expect(f0.get(Vector2i(0, 5), 0.0) > 0.9 and f0.get(Vector2i(0, 7), 0.0) < 0.05, "honey fills beside the brood first")
+	m.move_frame(0, 5, 7)
+	var f1: Dictionary = m.frame_fills()
+	expect(f1.get(Vector2i(0, 7), 0.0) > 0.9 and f1.get(Vector2i(0, 5), 0.0) < 0.05, "a moved frame keeps its honey")
+	expect(m._open_nest() >= 1 and m.boxes[0]["frames"][5]["use"] == "brood", "the queen lays in empty comb next to brood")
 
 	# A new swarm hive starts small.
 	var s: Node2D = HiveScript.new()

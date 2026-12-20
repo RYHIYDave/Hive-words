@@ -1194,8 +1194,7 @@ func _build(kind: String, w: String) -> String:
 			return ""
 		"worker":
 			if field.bees_of(h, "worker") >= h.worker_cap():
-				h.add_honey(paid)
-				return label + "no room for more foragers (%d), honey refunded. Draw brood frames." % h.worker_cap()
+				return _overflow(h, paid)
 			field.spawn_bee(h, "worker")
 			_card_pop("worker")
 			return ""
@@ -1206,23 +1205,20 @@ func _build(kind: String, w: String) -> String:
 					_point_hive(h)
 				return label + "honey-bound: the queen has no empty cells to lay in. Harvest a honey frame."
 			if h.soldier_target + h.young >= h.soldier_cap():
-				h.add_honey(paid)
-				return label + "no room for more guards (%d), honey refunded. Draw brood frames." % h.soldier_cap()
+				return _overflow(h, paid)
 			h.young += 1
 			_card_pop("young")
 			return ""
 		"soldier":
 			if h.soldier_target >= h.soldier_cap():
-				h.add_honey(paid)
-				return label + "no room for more guards (%d), honey refunded. Draw brood frames." % h.soldier_cap()
+				return _overflow(h, paid)
 			h.soldier_target += 1
 			field.spawn_bee(h, "soldier")
 			_card_pop("soldier")
 			return ""
 		"nurse":
 			if h.nurses >= h.nurse_cap():
-				h.add_honey(paid)
-				return label + "no room for more nurses (%d), honey refunded. Draw brood frames." % h.nurse_cap()
+				return _overflow(h, paid)
 			h.nurses += 1
 			_unlock("nurse")
 			_card_pop("nurse")
@@ -1310,6 +1306,17 @@ func _age_queen_cells() -> void:
 func _card_pop(kind: String, at: Array = []) -> void:
 	hive_gauge.pop(kind, at)
 	card_time = maxf(card_time, 1.6)
+
+
+## A bee word at a hive with no room for more bees isn't wasted: the bees
+## bring in nectar instead, and the crowding shows it's time for a super or a
+## split (David 13:00).
+func _overflow(h: Node2D, paid: float) -> String:
+	h.add_honey(paid + D.OVERFLOW_NECTAR)
+	field.float_text(h.position + Vector2(0, -80), "+%s nectar" % _num(paid + D.OVERFLOW_NECTAR), Color(1, 0.85, 0.3), 24)
+	_fly_to_hive("worker", h)
+	alert("Hive's crowded. Give them room", "info", 3.5)
+	return ""
 
 
 ## A new queen (pangram) lets the player split a hive into an empty slot.

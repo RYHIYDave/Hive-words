@@ -13,6 +13,7 @@ signal add_box(type: String)
 signal closed
 ## The "find the queen" walkthrough finished (first hive visit).
 signal quest_done
+signal frame_moved
 
 const D := preload("res://scripts/game_data.gd")
 const Hive3DScript := preload("res://scripts/hive3d.gd")
@@ -151,6 +152,17 @@ func open(h: Node2D, name: String, bees: Dictionary = {}) -> void:
 	refresh()
 
 
+## Slides the frame in your hands to another slot in its box (swapping with
+## what's there): empty comb in by the brood, honey out to the edges (David 12:58).
+func _move_held(to: int) -> void:
+	var bi := held.x
+	hive.move_frame(bi, held.y, to)
+	moved_once = true
+	rebuild()
+	flash("Moved.")
+	frame_moved.emit()
+
+
 ## Rebuilds the 3D hive after a box was added while it's open.
 func rebuild() -> void:
 	if hive == null:
@@ -178,6 +190,8 @@ func refresh() -> void:
 			hint.text = "Slide along the tabs to pull a frame."
 		elif held.x >= 0 and not turned_once:
 			hint.text = "Drag it to see the other side"
+		elif held.x >= 0 and not moved_once:
+			hint.text = "Drag its tab to move it"
 		else:
 			hint.text = ""
 	deep_button.text = "Buy a deep in the shop" if hive.can_add("deep") else "Deeps full"
@@ -284,6 +298,8 @@ func frame_changed() -> void:
 var scrub := Vector2i(-1, -1)   # tab under the finger while sliding
 var pressing := false
 var turned_once := false
+var moving := false             # dragging the held frame's tab to a new slot
+var moved_once := false
 var turning := false            # dragging the held frame around
 var turn_from := Vector2.ZERO
 var turn_last := Vector2.ZERO
@@ -339,6 +355,7 @@ func _gui_input(ev: InputEvent) -> void:
 	var pos: Vector2 = ev.position
 	if ev.pressed:
 		var t := _tab_at(pos)
+		moving = t.x >= 0 and t == held and quest == ""
 		if t.x >= 0:
 			pressing = true
 			scrub = t
@@ -358,6 +375,11 @@ func _gui_input(ev: InputEvent) -> void:
 			t = scrub
 		model.hover(-1, -1)
 		scrub = Vector2i(-1, -1)
+		if moving:
+			moving = false
+			if t.x == held.x and t != held:
+				_move_held(t.y)
+			return
 		if t.x >= 0:
 			if quest == "split_pick":
 				_toggle_pick(t)
@@ -411,6 +433,8 @@ func _draw_tabs() -> void:
 					draw_rect(r.grow(5), Color(0.25, 0.75, 0.2, 0.7), false, 4.0)
 				elif _pickable(bi, fi) and _picked_count(f["use"]) < need[f["use"]]:
 					draw_rect(r.grow(5), Color(1, 0.45, 0.0, 0.4 + 0.5 * pulse), false, 5.0)
+			if moving and here == scrub and here.x == held.x and here != held:
+				draw_rect(r.grow(5), Color(0.25, 0.75, 0.2), false, 6.0)
 			if here == scrub or here == held:
 				draw_rect(r.grow(2), INK, false, 3.0)
 			var c := r.get_center()
