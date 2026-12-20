@@ -109,6 +109,19 @@ func reset_run() -> void:
 	select_hive(hives[0])
 
 
+## Removes every hive and bee (a saved run is about to be put back).
+func clear_colonies() -> void:
+	for h in hives:
+		if h != null and is_instance_valid(h):
+			h.queue_free()
+	for b in bees:
+		if is_instance_valid(b):
+			b.queue_free()
+	hives.clear()
+	hives.resize(SLOTS.size())
+	bees.clear()
+
+
 # --- Queries -------------------------------------------------------------------
 
 func alive_hives() -> Array:

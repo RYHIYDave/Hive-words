@@ -126,6 +126,24 @@ func _init() -> void:
 		expect(hv.quest == "", "walkthrough done")
 		expect(main.field.hives[0].boxes.size() == boxes_before + 1, "Brian hands over a super after the queen")
 	main._close_hive()
+	# A saved dawn comes back after a reload (iPhones reload under memory pressure).
+	main.persist = true
+	main.wave_index = 2
+	main.cash = 37
+	var sh: Node2D = main.field.hives[0]
+	var frames_before: int = sh.drawn_frames()
+	var soldiers_before: int = sh.soldier_target
+	main._save_run()
+	main.cash = 0
+	main.wave_index = 0
+	expect(main._restore_run(), "a saved run restores")
+	var rh: Node2D = main.field.hives[0]
+	expect(main.wave_index == 2 and main.cash == 37, "day and cash come back")
+	expect(rh.drawn_frames() == frames_before and rh.soldier_target == soldiers_before, "the hive comes back as it was")
+	expect(main.phase == "build", "it picks up at dawn")
+	main._erase_run()
+	expect(not main._restore_run(), "a finished run leaves nothing to restore")
+	main.persist = false
 	# Long-word defenses fire when an attacker comes near the hive.
 	var dh: Node2D = main.field.hives[0]
 	main.field._spawn("raccoon", "left", dh.position + Vector2(60, 0))

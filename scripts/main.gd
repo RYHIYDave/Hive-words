@@ -52,6 +52,7 @@ const KIND_LABEL := {
 var rng := RandomNumberGenerator.new()
 var puzzle: Puzzle
 var pool: Array = []           # every puzzle in data/puzzles.json
+var puzzle_i := 0
 var used_puzzles := {}         # pool indexes used this run
 var field: Node2D
 var panel: Control
@@ -157,7 +158,8 @@ func _ready() -> void:
 	add_child(sfx)
 	_build_ui()
 	_load_tips()
-	new_run()
+	if not _restore_run():
+		new_run()
 	_greet()
 
 
@@ -562,6 +564,114 @@ func _save_tips() -> void:
 	cfg.save(SAVE_PATH)
 
 
+# --- Saved run ------------------------------------------------------------------
+# iPhones sometimes reload the page under memory pressure (David, Dec 20), so
+# each morning the run is saved and a reload picks up at that dawn.
+
+var persist := OS.has_feature("web")   # tests turn this on by hand
+
+
+func _save_run() -> void:
+	if not persist:
+		return
+	var hives: Array = []
+	for h in field.alive_hives():
+		hives.append({"slot": h.slot_index, "boxes": h.boxes.duplicate(true), "honey": h.honey, "harm": h.harm,
+			"soldiers": h.soldier_target, "young": h.young, "nurses": h.nurses, "laying": h.laying,
+			"upgrades": h.upgrades.duplicate(), "heatballs": h.heatballs, "alarm": h.alarm, "mites": h.mites,
+			"workers": field.bees_of(h, "worker")})
+	var planted: Array = []
+	for f in field.flowers.slice(field.FLOWER_SPOTS.size()):
+		if is_instance_valid(f):
+			planted.append([f.kind, f.position.x, f.position.y])
+	var cfg := ConfigFile.new()
+	cfg.load(SAVE_PATH)
+	cfg.set_value("run", "data", {"day": wave_index, "cash": cash, "queens": queens, "drones": drones,
+		"mailed": mailed_queens, "words": words_total, "kills": kills, "unlocked": unlocked.keys(),
+		"used": used_puzzles.keys(), "puzzle": puzzle_i, "upgrades": field.upgrades.duplicate(),
+		"mite_shield": field.mite_shield, "hives": hives, "planted": planted, "queen_quest": queen_quest})
+	cfg.save(SAVE_PATH)
+
+
+func _erase_run() -> void:
+	if not persist:
+		return
+	var cfg := ConfigFile.new()
+	if cfg.load(SAVE_PATH) == OK and cfg.has_section("run"):
+		cfg.erase_section("run")
+		cfg.save(SAVE_PATH)
+
+
+## Picks up a saved run at the dawn it was saved. False if there's none.
+func _restore_run() -> bool:
+	if not persist:
+		return false
+	var cfg := ConfigFile.new()
+	if cfg.load(SAVE_PATH) != OK or not cfg.has_section_key("run", "data"):
+		return false
+	var d: Dictionary = cfg.get_value("run", "data", {})
+	if d.get("hives", []).is_empty() or int(d.get("day", 0)) >= D.WAVES.size():
+		return false
+	if pool.is_empty():
+		pool = PuzzleScript.load_pool()
+	field.reset_run()
+	field.clear_colonies()
+	for hd in d["hives"]:
+		var h: Node2D = field.found_hive(int(hd["slot"]), 0.0)
+		h.boxes = hd["boxes"]
+		h.honey = float(hd["honey"])
+		h.harm = float(hd["harm"])
+		h.young = int(hd["young"])
+		h.nurses = int(hd["nurses"])
+		h.laying = float(hd["laying"])
+		h.upgrades = hd["upgrades"]
+		h.heatballs = int(hd["heatballs"])
+		h.alarm = int(hd["alarm"])
+		h.mites = bool(hd["mites"])
+		h.soldier_target = int(hd["soldiers"])
+		for i in h.soldier_target:
+			field.spawn_bee(h, "soldier")
+		for i in int(hd["workers"]):
+			field.spawn_bee(h, "worker")
+	for pf in d.get("planted", []):
+		var f: Node2D = field.plant_flower(Vector2(pf[1], pf[2]))
+		f.kind = pf[0]
+	field.upgrades = d.get("upgrades", {})
+	field.mite_shield = bool(d.get("mite_shield", false))
+	field.select_hive(field.alive_hives()[0])
+	used_puzzles.clear()
+	for k in d.get("used", []):
+		used_puzzles[int(k)] = true
+	_use_puzzle(clampi(int(d.get("puzzle", 0)), 0, pool.size() - 1))
+	wave_index = int(d["day"])
+	cash = int(d.get("cash", 0))
+	queens = int(d.get("queens", 0))
+	drones = int(d.get("drones", 0))
+	mailed_queens = int(d.get("mailed", 0))
+	words_total = int(d.get("words", 0))
+	kills = int(d.get("kills", 0))
+	queen_quest = bool(d.get("queen_quest", false))
+	unlocked = {}
+	for k in d.get("unlocked", []):
+		unlocked[k] = true
+	guide_queue = []
+	credit = {}
+	current = ""
+	build_words = 0
+	pending_flowers = 0
+	tips_seen["tutorial"] = true
+	tips_seen["intro"] = true
+	_reset_wave_stats()
+	result_label.text = ""
+	phase = "build"
+	dawn_left = D.DAWN_TIME
+	_pick_goals()
+	_refresh_word()
+	_refresh()
+	alert("Welcome back. Day %d" % (wave_index + 1), "info", 3.0)
+	return true
+
+
 ## Brian says `lines` the first time `id` comes up (ever, on this device).
 func tip(id: String, lines: Array, interrupt := false) -> bool:
 	if tips_seen.has(id):
@@ -708,6 +818,11 @@ func _next_puzzle() -> void:
 	var i := rng.randi_range(0, pool.size() - 1)
 	while used_puzzles.has(i):
 		i = (i + 1) % pool.size()
+	_use_puzzle(i)
+
+
+func _use_puzzle(i: int) -> void:
+	puzzle_i = i
 	used_puzzles[i] = true
 	puzzle = PuzzleScript.from_dict(pool[i])
 	panel.set_letters(puzzle.center, puzzle.outer)
@@ -718,6 +833,7 @@ func _next_puzzle() -> void:
 
 
 func new_run() -> void:
+	_erase_run()
 	used_puzzles.clear()
 	_next_puzzle()
 	field.reset_run()
@@ -844,6 +960,7 @@ func _start_dawn() -> void:
 		tip("day_tip_%d" % day, [L.DAY_TIPS[day]], true)
 	_set_light(DAWN)
 	_pick_goals()
+	_save_run()
 
 
 const GOAL_POOL := ["words", "long", "kills", "combo", "nosteal", "bees"]
@@ -967,6 +1084,7 @@ func _wave_cleared() -> void:
 		brian.clear()
 		_show_overlay("You beat the black bear!", body, "Play again", "restart")
 		phase = "over"
+		_erase_run()
 		return
 	if fresh:
 		body += "\n[color=#8a5a10]New in the Field guide[/color]"
@@ -985,6 +1103,7 @@ func _game_over() -> void:
 	if phase == "over":
 		return
 	phase = "over"
+	_erase_run()
 	sfx.play("lose")
 	mite_button.visible = false
 	var body := "[center][font_size=28]Day %d      %d words\n[b]Score: %d[/b][/font_size][/center]" % [wave_index + 1, words_total, words_total * 10 + wave_index * 50]
