@@ -3,19 +3,21 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b67q8mcvuj5s"
-path="res://.godot/imported/super_honey_capped.png-28e6d013c092c2f600b7b4b7abef5497.ctex"
+path.s3tc="res://.godot/imported/super_honey_capped.png-28e6d013c092c2f600b7b4b7abef5497.s3tc.ctex"
+path.etc2="res://.godot/imported/super_honey_capped.png-28e6d013c092c2f600b7b4b7abef5497.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://art/hive3d/super_honey_capped.png"
-dest_files=["res://.godot/imported/super_honey_capped.png-28e6d013c092c2f600b7b4b7abef5497.ctex"]
+dest_files=["res://.godot/imported/super_honey_capped.png-28e6d013c092c2f600b7b4b7abef5497.s3tc.ctex", "res://.godot/imported/super_honey_capped.png-28e6d013c092c2f600b7b4b7abef5497.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7

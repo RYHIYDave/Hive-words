@@ -863,6 +863,7 @@ func new_run() -> void:
 	# The first day starts right away: bees forage while Brian shows you around.
 	dawn_left = 0.0
 	phase = "build"
+	_save_run()   # a reload on day 1 picks up here, past the walkthrough
 	_start_wave()
 	_refresh()
 

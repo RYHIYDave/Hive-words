@@ -3,19 +3,21 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://fql3wpwg2c5p"
-path="res://.godot/imported/wood_dark.png-5f072b33fd551aba68f758649e56d01c.ctex"
+path.s3tc="res://.godot/imported/wood_dark.png-5f072b33fd551aba68f758649e56d01c.s3tc.ctex"
+path.etc2="res://.godot/imported/wood_dark.png-5f072b33fd551aba68f758649e56d01c.etc2.ctex"
 metadata={
-"vram_texture": false
+"imported_formats": ["s3tc_bptc", "etc2_astc"],
+"vram_texture": true
 }
 
 [deps]
 
 source_file="res://art/ui/wood_dark.png"
-dest_files=["res://.godot/imported/wood_dark.png-5f072b33fd551aba68f758649e56d01c.ctex"]
+dest_files=["res://.godot/imported/wood_dark.png-5f072b33fd551aba68f758649e56d01c.s3tc.ctex", "res://.godot/imported/wood_dark.png-5f072b33fd551aba68f758649e56d01c.etc2.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=2
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7
