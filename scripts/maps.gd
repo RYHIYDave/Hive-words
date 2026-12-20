@@ -1,4 +1,6 @@
 extends RefCounted
+
+const D := preload("res://scripts/game_data.gd")
 ## Maps: each is a painted isometric background plus the real honey or crop
 ## plants that grow there. Flower kinds are dealt out over the field's flower
 ## spots in order, repeating. Every kind needs an entry in GUIDE (game_data.gd).
@@ -9,14 +11,16 @@ const LIST := [
 		"name": "Backyard Meadow",
 		"place": "A lawn somebody had the sense not to spray.",
 		"bg": "res://art/meadow.png",
-		"flowers": ["dandelion", "goldenrod", "clover", "star_thistle"],
+		# The backyard follows the season: game_data.BLOOMS[SEASON].
+		"seasonal": true,
+		"flowers": ["dandelion", "clover"],
 	},
 	{
 		"id": "forest",
 		"name": "Forest Clearing",
 		"place": "Fireweed and brambles move in wherever the trees open up.",
 		"bg": "res://art/maps/forest.jpg",
-		"flowers": ["fireweed", "blackberry", "goldenrod", "fireweed", "blackberry", "vetch"],
+		"flowers": ["fireweed", "blackberry", "vetch"],
 	},
 	{
 		"id": "field",
@@ -68,3 +72,11 @@ static func get_map(id: String) -> Dictionary:
 		if m["id"] == id:
 			return m
 	return LIST[0]
+
+
+## The plants growing on a map right now. Seasonal maps use what really blooms
+## in the current season; the farm and orchard maps are set in their crop's bloom.
+static func flowers_for(m: Dictionary) -> Array:
+	if m.get("seasonal", false) and D.BLOOMS.has(D.SEASON):
+		return D.BLOOMS[D.SEASON]
+	return m["flowers"]

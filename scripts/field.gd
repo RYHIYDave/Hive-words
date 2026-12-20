@@ -44,8 +44,8 @@ var day_length := 60.0          # the day (wave) ends after this, once attackers
 var hold_spawns := false
 var planted := 0                # flowers planted by the player this run
 ## Plants the player can put down, in order. A map sets this to its own
-## real honey plants (Maps.get_map(id)["flowers"]).
-var plant_kinds: Array = FlowerScript.KINDS
+## real honey plants (Maps.flowers_for(map)).
+var plant_kinds: Array = D.BLOOMS[D.SEASON]
 var hp_scale := 1.0
 var varroa_timer := 0.0
 var varroa_active := false
@@ -90,7 +90,7 @@ func set_map(id: String) -> void:
 	meadow_tex = null
 	if ResourceLoader.exists(m["bg"]):
 		meadow_tex = load(m["bg"])
-	var kinds: Array = m["flowers"]
+	var kinds: Array = Maps.flowers_for(m)
 	plant_kinds = kinds   # flowers the player plants are this map's plants too
 	for i in flowers.size():
 		flowers[i].kind = kinds[i % kinds.size()]

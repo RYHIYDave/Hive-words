@@ -32,6 +32,10 @@ func _init() -> void:
 			var painted: bool = FlowerScript.SPRITES.has(k) and FlowerScript.texture_for(k) != null
 			expect(drawn or painted, "%s: %s is drawn in code or has art/plants/%s.png" % [id, k, k])
 	expect(Maps.get_map("nope")["id"] == "meadow", "unknown map falls back to the meadow")
+	expect(Maps.flowers_for(Maps.get_map("meadow")) == D.BLOOMS[D.SEASON], "the backyard grows what blooms this season")
+	for season in D.BLOOMS:
+		for k in D.BLOOMS[season]:
+			expect(D.GUIDE.has(k) and (k in FlowerScript.KINDS or FlowerScript.SPRITES.has(k)), "%s bloom %s has art and a guide entry" % [season, k])
 
 	# Switching maps deals that map's plants out over the flower spots.
 	var f: Node2D = FieldScript.new()
@@ -40,9 +44,10 @@ func _init() -> void:
 		f.set_map(m["id"])
 		expect(f.map_id == m["id"], "set_map(%s)" % m["id"])
 		expect(f.meadow_tex != null, "%s: ground texture loaded" % m["id"])
-		expect(f.plant_kinds == m["flowers"], "%s: planted flowers use the map's plants" % m["id"])
+		var kinds: Array = Maps.flowers_for(m)
+		expect(f.plant_kinds == kinds, "%s: planted flowers use the map's plants" % m["id"])
 		for i in f.flowers.size():
-			expect(f.flowers[i].kind == m["flowers"][i % m["flowers"].size()], "%s: flower %d kind" % [m["id"], i])
+			expect(f.flowers[i].kind == kinds[i % kinds.size()], "%s: flower %d kind" % [m["id"], i])
 	f.free()
 
 	print("Map tests: %d checks, %d failures" % [checks, failures])
