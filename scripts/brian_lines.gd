@@ -7,8 +7,8 @@ extends RefCounted
 # Brian hands over your first hive (David): he sets it down as he talks.
 const INTRO := [
 	["Heard you wanted to get into beekeepin'.", "skeptical"],
-	["Name's [b]Brian[/b]. Here. Your first hive.", "proud"],
-	["Took me all spring to raise these girls. Keepin' bees alive is hard work. Don't make me regret this.", "stern"],
+	["Name's [b]Brian[/b]. Been a beekeeper over fifty years. Probably forgot more than you've learned about the trade. But you look like a hard worker, so I'll help you get started. Here. Your first hive.", "proud"],
+	["It's not the strongest hive in the world. You're gonna have to learn how to build 'em up. Keepin' bees alive is hard work. Don't make me regret this.", "stern"],
 ]
 
 
@@ -37,17 +37,17 @@ const RELEASE_PROMPT := ["Every bee eats honey. Starin' at 'em won't make more. 
 
 # First-morning walkthrough. Brian nudges, but never gives away a word.
 const TUT_WHY := [
-	["A colony lives or dies by its numbers. More bees, more foragers.", "teaching"],
-	["More foragers, more nectar. They cure that into honey, and honey's what feeds 'em at night.", "thinking"],
-	["A strong, well-fed hive grows. Grow it enough, you split it and start a second one.", "proud"],
+	["A colony lives or dies by its numbers. More bees means more foragers.", "teaching"],
+	["More foragers, more food for the hive. Pollen gets packed into [b]bee bread[/b] for the larvae, and nectar gets cured into honey.", "thinking"],
+	["A strong, well-fed hive grows. Grow it enough, and you can split it and start a second one.", "proud"],
 ]
-const TUT_SPELL := "Let's get you some bees."
+const TUT_SPELL := "Let's work on buildin' up that colony."
 
-const TUT_SOLDIER := "Good. Another."
+const TUT_SOLDIER := "Good. Those nurse bees take care of the queen and feed the larvae. A little older, they'll guard the door, then head out for pollen and nectar."
 
 const TUT_HIVE := "The girls are already out foragin'. Have a look inside."
 const TUT_INHIVE := "Brood in the middle, honey on the edges. That's how they like it."
-const TUT_DAY := "Critters'll come for that honey. Guards handle 'em. You keep the colony growin'."
+const TUT_DAY := "Critters'll come for that honey. Stronger hives put up a stronger defense. You keep the colony growin'."
 
 const COMBO := ["Bees love a hustler.", "thumbsup"]
 
