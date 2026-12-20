@@ -2064,8 +2064,9 @@ func _refresh() -> void:
 	go_button.visible = phase == "build"
 	go_button.disabled = phase != "build"
 	shop_button.visible = _calm() and not hive_view.visible and not shop_view.visible
-	# The map is picked before the first wave; after that it's locked for the run.
-	map_button.visible = phase == "build" and wave_index == 0 and not hive_view.visible and not shop_view.visible and not words_view.visible
+	# The map can be changed on the first day (which has no attackers); after
+	# that it's locked for the run. Changing it starts the run over.
+	map_button.visible = wave_index == 0 and phase != "tally" and _calm() and not busy
 	var early := int(dawn_left / D.EARLY_CASH_EVERY)
 	go_button.text = ("Start the day now (+$%d)" % early if early > 0 else "Start the day") if phase == "build" else "Bees out foraging"
 
