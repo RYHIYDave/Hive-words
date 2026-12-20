@@ -122,6 +122,7 @@ var shop_view: Control
 var words_view: Control
 var words_button: Button
 var enter_button: Button
+var enter_badge: PanelContainer
 var cash := 0
 # The day cycle
 var dawn_left := 0.0
@@ -196,13 +197,53 @@ const SkyScript := preload("res://scripts/sky.gd")
 const HONEY_ICON := preload("res://art/ui/honey.png")
 
 
-## Puts the honey drop after a button's number: "Hint 5" + drop.
-func _honey_icon(b: Button) -> Button:
-	b.icon = HONEY_ICON
-	b.icon_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	b.add_theme_constant_override("icon_max_width", 30)
-	b.add_theme_constant_override("h_separation", 6)
-	return b
+## A honey-cost tag on a button's top corner: the number and the drop
+## together in one pill, so "1" reads as a price (David 12:43).
+func _cost_badge(b: Button, cost: String) -> PanelContainer:
+	var pill := PanelContainer.new()
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.45, 0.25, 0.06)
+	sb.border_color = Color(1, 0.85, 0.45)
+	sb.set_border_width_all(2)
+	sb.set_corner_radius_all(16)
+	sb.content_margin_left = 10
+	sb.content_margin_right = 8
+	sb.content_margin_top = 1
+	sb.content_margin_bottom = 1
+	pill.add_theme_stylebox_override("panel", sb)
+	pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 3)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pill.add_child(row)
+	var l := Label.new()
+	l.name = "cost"
+	l.text = cost
+	l.add_theme_font_size_override("font_size", 20)
+	l.add_theme_color_override("font_color", Color(1, 0.95, 0.8))
+	row.add_child(l)
+	var ic := TextureRect.new()
+	ic.texture = HONEY_ICON
+	ic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	ic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	ic.custom_minimum_size = Vector2(18, 24)
+	ic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(ic)
+	b.add_child(pill)
+	pill.reset_size()
+	pill.position = Vector2(b.size.x - pill.size.x + 6, -12)
+	return pill
+
+
+func _set_badge(pill: PanelContainer, b: Button, cost: String) -> void:
+	pill.visible = cost != ""
+	if cost == "":
+		return
+	var l: Label = pill.find_child("cost", true, false)
+	if l.text != cost:
+		l.text = cost
+		pill.reset_size()
+		pill.position = Vector2(b.size.x - pill.size.x + 6, -12)
 
 
 func _wood_button(b: Button) -> Button:
@@ -343,11 +384,12 @@ func _build_ui() -> void:
 	ui.add_child(panel)
 	ui.add_child(alert_panel)
 	var py := by + 170
-	_honey_icon(_button("Shuffle 1", Vector2(14, py), Vector2(170, 100), _shuffle, 22))
-	_honey_icon(_button("Hint 5", Vector2(14, py + 116), Vector2(170, 100), _hint, 22))
+	_button("Shuffle", Vector2(14, py), Vector2(170, 100), _shuffle, 24)
+	_cost_badge(_button("Hint", Vector2(14, py + 116), Vector2(170, 100), _hint, 24), _num(D.HINT_COST))
 	_button("Delete", Vector2(W - 184, py), Vector2(170, 100), _delete, 24)
-	enter_button = _honey_icon(_button("Enter", Vector2(W - 184, py + 116), Vector2(170, 100), _submit, 26))
-	enter_button.icon = null
+	enter_button = _button("Enter", Vector2(W - 184, py + 116), Vector2(170, 100), _submit, 26)
+	enter_badge = _cost_badge(enter_button, "")
+	enter_badge.visible = false
 	go_button = _button("Release the wave", Vector2(110, 1280 - 78), Vector2(500, 66), _start_wave, 28)
 	mite_button = _button("Mite check (6 honey)", Vector2(170, FIELD_Y + 140), Vector2(380, 58), _mite_check, 22)
 	mite_button.visible = false
@@ -989,9 +1031,8 @@ func _delete() -> void:
 		_refresh_word()
 
 
+## Free: it only moves the letters around (David 12:43).
 func _shuffle() -> void:
-	if not _spend(D.SHUFFLE_COST):
-		return
 	puzzle.shuffle_outer(rng)
 	panel.set_letters(puzzle.center, puzzle.outer)
 
@@ -2042,8 +2083,7 @@ func _refresh() -> void:
 	# The word's honey price sits on Enter, like Shuffle and Hint.
 	if enter_button:
 		var pc: float = D.WORD_COST.get(_preview_kind(), 0.0)
-		enter_button.text = "Enter %s" % _num(pc) if pc > 0.0 else "Enter"
-		enter_button.icon = HONEY_ICON if pc > 0.0 else null
+		_set_badge(enter_badge, enter_button, _num(pc) if pc > 0.0 else "")
 	var want_card := card_time > 0.0 or _preview_kind() != ""
 	hive_card.visible = want_card and h != null and not (hive_view.visible or shop_view.visible or words_view.visible)
 	var busy := hive_view.visible or shop_view.visible or words_view.visible or overlay.visible

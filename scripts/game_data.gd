@@ -47,7 +47,6 @@ const NUC_HONEY := 15.0
 const DRONES_FOR_MATING := 3
 const POOR_MATING_LAYING := 0.4
 
-const SHUFFLE_COST := 1.0
 const HINT_COST := 5.0
 const MITE_CHECK_COST := 6.0
 const SAFETY_FLOOR := 0.10        # spends never take a hive's last 10% of cap
