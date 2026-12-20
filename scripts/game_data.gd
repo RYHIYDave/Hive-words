@@ -77,9 +77,10 @@ const WORD_COST := {"young": 1.0, "soldier": 3.0, "worker": 2.0, "nurse": 3.0, "
 # attacks, spelling the whole time), dusk (report, market, new letters).
 const DAWN_TIME := 15.0          # seconds of early morning; the day starts on its own
 const EARLY_CASH_EVERY := 5.0    # $1 for every this many seconds of dawn skipped
-const DAY_MIN := 60.0            # the day lasts at least this long
+const DAY_MIN := 150.0           # the day lasts at least this long
+const FIRST_SPAWN := 20.0       # a quiet start to each day before anything shows up
 const DAY_SPAWN_FRACTION := 0.75 # attackers arrive over this part of the day
-const WARN_TIME := 4.0           # seconds of warning before an attacker shows up
+const WARN_TIME := 8.0           # seconds of warning before an attacker shows up
 const PUZZLE_COST := 8           # cash for fresh letters at dusk
 const FREE_PUZZLE_AT := 0.7      # letters picked this clean are replaced free
 const COMBO_WINDOW := 6.0        # seconds between words to keep a combo going

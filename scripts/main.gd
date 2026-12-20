@@ -98,6 +98,11 @@ const CARD_SECS := 4.0
 var card_time := 0.0
 var recent: Array = []
 var toast_label: Label
+var alert_panel: PanelContainer
+var alert_label: Label
+var alert_time := 0.0
+var bound_seen := {}         # hive -> was honey-bound last frame
+var alert_seen := {}         # text -> msec last shown, so a group of ants is one alert
 var toast_time := 0.0
 var go_button: Button
 var mite_button: Button
@@ -300,11 +305,26 @@ func _build_ui() -> void:
 	# The last few words found, newest first.
 	recent_label = _label("", Vector2(16, by + 104), Vector2(W - 190, 28), 19, HORIZONTAL_ALIGNMENT_LEFT)
 	recent_label.add_theme_color_override("font_color", Color(0.55, 0.36, 0.08))
+	# Big alerts right under the typed word, where the player is looking.
+	alert_panel = PanelContainer.new()
+	alert_panel.position = Vector2(16, by + 64)
+	alert_panel.size = Vector2(W - 32, 66)
+	alert_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	alert_label = Label.new()
+	alert_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	alert_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	alert_label.custom_minimum_size = Vector2(W - 56, 52)
+	alert_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	alert_label.add_theme_font_size_override("font_size", 26)
+	alert_label.add_theme_color_override("font_color", Color.WHITE)
+	alert_panel.add_child(alert_label)
+	alert_panel.visible = false
 	panel = PanelScript.new()
 	panel.position = Vector2(W / 2 - 170, by + 134)
 	panel.size = Vector2(340, 330)
 	panel.letter_pressed.connect(_on_letter)
 	ui.add_child(panel)
+	ui.add_child(alert_panel)
 	var py := by + 170
 	_honey_icon(_button("Shuffle 1", Vector2(14, py), Vector2(170, 100), _shuffle, 22))
 	_honey_icon(_button("Hint 5", Vector2(14, py + 116), Vector2(170, 100), _hint, 22))
@@ -745,6 +765,7 @@ func _start_dawn() -> void:
 		for h in field.alive_hives():
 			if h.beetle_frames().is_empty() and randf() < D.BEETLE_CHANCE and h.add_beetles():
 				_unlock("beetle")
+				alert("Hive beetles in Hive %d!" % (h.slot_index + 1), "danger", 4.0)
 				tip("beetles", [L.BEETLES])
 	tip("dawn_timer", [L.DAWN_TIMER])
 	_set_light(DAWN)
@@ -1214,7 +1235,7 @@ func _age_queen_cells() -> void:
 	for h in field.alive_hives():
 		match h.age_queen_cells():
 			"capped":
-				toast("A queen cell is capped in Hive %d! Open it and split." % (h.slot_index + 1), 3.5)
+				alert("Queen cell capped in Hive %d! Split it today." % (h.slot_index + 1), "info", 4.5)
 				tip("qcell_capped", [L.QCELL_CAPPED])
 			"swarm":
 				var leaving := int(ceil(field.bees_of(h, "worker") / 2.0))
@@ -1226,7 +1247,7 @@ func _age_queen_cells() -> void:
 						b.queue_free()
 						field.bees.erase(b)
 						gone += 1
-				toast("Hive %d swarmed! The old queen flew off with %d foragers." % [h.slot_index + 1, gone], 4.0)
+				alert("Hive %d swarmed! %d foragers flew off." % [h.slot_index + 1, gone], "danger", 4.5)
 				brian.say([L.SWARMED], true)
 
 
@@ -1686,8 +1707,17 @@ func _on_field_event(kind: String, data: Dictionary) -> void:
 	match kind:
 		"wave_cleared":
 			_wave_cleared()
+		"incoming":
+			var en: String = D.ENEMIES[data["kind"]]["name"]
+			var px: float = data["pos"].x
+			var side := "the left" if px < FieldScript.SIZE.x * 0.33 else ("the right" if px > FieldScript.SIZE.x * 0.67 else "the top")
+			var plural := en + ("s" if data["kind"] in ["ant", "yellowjacket"] else "")
+			if data["kind"] == "bear":
+				alert("The BEAR is coming from %s!" % side, "danger", 5.0)
+			else:
+				alert("%s coming from %s!" % [plural if data["kind"] in ["ant", "yellowjacket"] else "A " + en.to_lower(), side], "danger")
 		"hive_destroyed":
-			toast("A hive has fallen!", 2.0)
+			alert("Hive %d has fallen!" % (data["slot"] + 1), "danger")
 			if data["left"] > 0:
 				tip("hive_fallen", [L.HIVE_FALLEN])
 			if data["left"] == 0:
@@ -1718,6 +1748,7 @@ func _on_field_event(kind: String, data: Dictionary) -> void:
 		"enemy_escaped":
 			honey_stolen += data["loot"]
 		"honey_stolen":
+			alert("Thieves took honey from Hive %d!" % (data["hive"] + 1), "danger")
 			tip("first_steal", [L.FIRST_STEAL])
 			_goal_progress("nosteal", 0)
 		"alarm":
@@ -1727,7 +1758,7 @@ func _on_field_event(kind: String, data: Dictionary) -> void:
 		"varroa_arrived":
 			tip("varroa", L.VARROA, true)
 			_unlock("varroa")
-			toast("Varroa mites! Open the hive and check a brood frame.", 3.5)
+			alert("Varroa mites! Check a brood frame.", "danger", 4.0)
 		"mites_blocked":
 			toast("The mite treatment worked: no varroa this wave.", 3.0)
 		"nectar":
@@ -1741,6 +1772,29 @@ func _unlock(id: String) -> void:
 		return
 	unlocked[id] = true
 	guide_queue.append(id)
+
+
+## A big banner under the typed word. "danger" is red, anything else amber.
+func alert(t: String, kind := "info", secs := 3.5) -> void:
+	var now := Time.get_ticks_msec()
+	if now - int(alert_seen.get(t, -100000)) < 6000:
+		return
+	alert_seen[t] = now
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.72, 0.12, 0.06, 0.95) if kind == "danger" else Color(0.85, 0.52, 0.05, 0.95)
+	sb.border_color = Color(1, 0.95, 0.8)
+	sb.set_border_width_all(3)
+	sb.set_corner_radius_all(14)
+	sb.set_content_margin_all(6)
+	alert_panel.add_theme_stylebox_override("panel", sb)
+	alert_label.text = t
+	alert_panel.visible = true
+	alert_time = secs
+	alert_panel.pivot_offset = alert_panel.size / 2
+	alert_panel.scale = Vector2(1.15, 1.15)
+	create_tween().tween_property(alert_panel, "scale", Vector2.ONE, 0.25).set_trans(Tween.TRANS_BACK)
+	sfx.play("wave" if kind == "danger" else "bad")
+	_buzz(120 if kind == "danger" else 60)
 
 
 func toast(t: String, secs: float) -> void:
@@ -1886,6 +1940,10 @@ func _refresh() -> void:
 
 
 func _process(delta: float) -> void:
+	if alert_time > 0.0:
+		alert_time -= delta
+		if alert_time <= 0.0:
+			alert_panel.visible = false
 	if toast_time > 0.0:
 		toast_time -= delta
 		if toast_time <= 0.0:
@@ -1905,6 +1963,12 @@ func _process(delta: float) -> void:
 		for b in field.bees:
 			if is_instance_valid(b) and b.mites and not b.dead and is_instance_valid(b.hive):
 				b.hive.mites = true
+		# Frames full of honey: say so once, loudly.
+		for h in field.alive_hives():
+			var bound: bool = h.honey_bound()
+			if bound and not bound_seen.get(h, false):
+				alert("Hive %d's frames are full! Harvest or add comb." % (h.slot_index + 1), "info", 4.0)
+			bound_seen[h] = bound
 		# Small hive beetle larvae spoil honey through the day.
 		if not field.hold_spawns:
 			for h in field.alive_hives():
