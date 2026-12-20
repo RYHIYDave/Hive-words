@@ -2,7 +2,7 @@ class_name Hive
 extends Node2D
 ## A Langstroth hive on a fixed slot: a stack of boxes (deeps at the bottom,
 ## honey supers on top), each holding frames. Drawn honey frames store honey
-## (health + currency), drawn brood frames raise the colony's bee caps.
+## (the colony's food, and the player's currency), drawn brood frames raise the colony's bee caps.
 
 const D := preload("res://scripts/game_data.gd")
 const IsoScript := preload("res://scripts/iso.gd")
@@ -11,7 +11,7 @@ var field: Node2D
 var slot_index := 0
 var honey := D.START_HONEY
 var boxes: Array = []        # bottom to top: {"type": "deep"/"super", "frames": [{"use", "drawn"}]}
-var structure := D.HIVE_STRUCTURE
+var harm := 0.0   # damage taken toward the next bee lost
 var nectar := 0.0            # gathered during this wave, becomes honey at wave end
 var soldier_target := 0      # soldiers earned by words; lost ones re-hatch for honey
 var sealed := false          # propolis seal (8-letter word): thieves can't get in today
@@ -252,20 +252,52 @@ func spendable() -> float:
 	return maxf(honey - cap() * D.SAFETY_FLOOR, 0.0)
 
 
+## Every bee in the colony: guards, foragers, and the new bees and nurses
+## at home. This is the hive's health.
+func population() -> int:
+	var n := young + nurses
+	if field:
+		n += field.bees_of(self, "soldier") + field.bees_of(self, "worker")
+	return n
+
+
+## Attackers hurt the colony: every BEE_LIFE of harm costs a bee.
 func damage(amount: float) -> void:
 	if not alive:
 		return
-	structure -= amount
+	harm += amount
 	hit_flash = 0.15
-	if structure <= 0.0:
-		structure = 0.0
+	while harm >= D.BEE_LIFE:
+		harm -= D.BEE_LIFE
+		if not lose_bee():
+			break
+	check_colony()
+
+
+## One bee dies: new bees and nurses first (they're inside), then
+## foragers, then guards. False if there was no one left.
+func lose_bee() -> bool:
+	if young > 0:
+		young -= 1
+		return true
+	if nurses > 0:
+		nurses -= 1
+		return true
+	if field:
+		for role in ["worker", "soldier"]:
+			for bee in field.bees:
+				if is_instance_valid(bee) and not bee.dead and bee.hive == self and bee.role == role:
+					bee.die(false)
+					return true
+	return false
+
+
+## A hive with no bees left is lost.
+func check_colony() -> void:
+	if alive and population() <= 0:
 		alive = false
 		if field:
 			field.on_hive_destroyed(self)
-
-
-func repair(amount: float) -> void:
-	structure = minf(structure + amount, D.HIVE_STRUCTURE)
 
 
 func _process(delta: float) -> void:
@@ -415,9 +447,10 @@ func _draw() -> void:
 		p.y -= HIVE_ART[t]["h"]
 	_draw_part("lid", p, tint)
 	_draw_cues(p + Vector2(0, -40))
-	# Honey bar (gold) and structure bar (green) under the hive.
+	# Honey bar (gold) and colony bar (green: bees vs. room for them) under the hive.
 	var bw := 76.0
 	draw_rect(Rect2(-bw / 2, 46, bw, 7), Color(0, 0, 0, 0.45))
 	draw_rect(Rect2(-bw / 2, 46, bw * clampf(honey / cap(), 0, 1), 7), Color(1, 0.75, 0.1))
 	draw_rect(Rect2(-bw / 2, 55, bw, 5), Color(0, 0, 0, 0.45))
-	draw_rect(Rect2(-bw / 2, 55, bw * clampf(structure / D.HIVE_STRUCTURE, 0, 1), 5), Color(0.4, 0.85, 0.4))
+	var room: int = maxi(worker_cap() + soldier_cap(), 1)
+	draw_rect(Rect2(-bw / 2, 55, bw * clampf(float(population()) / room, 0, 1), 5), Color(0.4, 0.85, 0.4))

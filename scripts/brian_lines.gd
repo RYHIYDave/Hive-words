@@ -57,7 +57,7 @@ const FIRST_ENEMY := {
 }
 
 const FIRST_STEAL := ["Hey! That's OUR honey! Guard bees stop thieves best. Five letters puts a guard on the door right now.", "angry"]
-const LOW_HONEY := ["Honey's runnin' low. Remember, honey's your hive's health too. Spell some short words and quit spendin'.", "worried"]
+const LOW_HONEY := ["Honey's runnin' low. Remember, the bees eat that honey every night. Run out and they starve. Quit spendin' for a bit.", "worried"]
 const HIVE_FALLEN := ["We lost a hive. Happens to the best of us. Keep the others standing.", "sad"]
 
 const WAVE_ONE_DONE := [
@@ -78,7 +78,7 @@ const HIVE_OPEN := [
 const FIRST_SUPER := ["A [b]honey super[/b]. Shorter box, goes on top. There's a queen excluder under it, a grate she's too big to squeeze through, so it's honey only up there.", "thinking"]
 const FRAMES_FULL := ["Every frame's drawn. You want more comb, you need another box. Sell some honey and buy one at the shop.", "shrug"]
 
-const SHOP_OPEN := ["Supply shop. Sell some honey at the market, buy boxes and whatever else the bees need. Don't sell so much you can't feed 'em. Honey's their health too.", "skeptical"]
+const SHOP_OPEN := ["Supply shop. Sell some honey at the market, buy boxes and whatever else the bees need. Don't sell so much you can't feed 'em. Bees eat honey every night.", "skeptical"]
 const BEAR_FENCE := ["Electric fence. Best money a beekeeper in bear country ever spends. A bear hits that wire once and thinks real hard about it.", "sly"]
 
 const QCELL_CAPPED := ["See that crown over the hive? The queen cell's [b]capped[/b]. Open her up, find the frame with the peanut-lookin' cell hangin' off it, and split. Wait a day and they'll swarm on ya.", "pointing"]
@@ -107,3 +107,4 @@ const DAY_TIPS := {
 	5: ["Long words are rare but they pay. [b]Eight[/b] seals the hive with propolis. [b]Nine or ten[/b] sounds the alarm. [b]Eleven[/b] rolls a heat ball.", "sly"],
 }
 const HIVE_ROOM := ["Hive's full up. [b]Tap it twice[/b] to open it. Slide along the tabs, pull a honey frame and harvest it. Or spell six letters for fresh comb.", "pointing"]
+const STARVED := ["Some of your bees starved last night. Bees eat honey, same as you eat supper. Keep enough in the hive to feed 'em all.", "sad"]

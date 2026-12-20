@@ -545,6 +545,8 @@ func on_bee_died(b: Node2D, stung: bool) -> void:
 		f.life = 1.2
 		fx_layer.add_child(f)
 	event.emit("bee_died", {"role": b.role, "stung": stung, "mites": b.mites})
+	if is_instance_valid(b.hive) and b.hive.alive:
+		b.hive.check_colony()
 
 
 func on_enemy_killed(e: Node2D) -> void:
@@ -605,7 +607,8 @@ func on_nectar_delivered(h: Node2D, amount: float) -> void:
 func wave_end_colony() -> Dictionary:
 	var made := 0.0
 	var wasted := 0.0
-	var repaired := 0.0
+	var ate := 0.0
+	var starved := 0
 	var hatched := 0
 	for h in alive_hives():
 		var amount: float = h.nectar + D.WAVE_END_BONUS_HONEY
@@ -613,10 +616,17 @@ func wave_end_colony() -> Dictionary:
 		var w: float = h.add_honey(amount)
 		made += amount - w
 		wasted += w
-		var workers := bees_of(h, "worker")
-		var before: float = h.structure
-		h.repair(workers * D.REPAIR_PER_WORKER)
-		repaired += h.structure - before
+		# Overnight the colony eats. Short on honey, bees starve.
+		var need: float = h.population() * D.FOOD_PER_BEE
+		var got: float = h.take_honey(need)
+		ate += got
+		var hungry := int(ceil((need - got) / D.FOOD_PER_BEE - 0.001))
+		for i in hungry:
+			if h.lose_bee():
+				starved += 1
+		h.check_colony()
+		if not h.alive:
+			continue
 		# Between waves nurses raise one fallen soldier each for free, then the
 		# hive pays honey for the rest.
 		for n in h.nurses:
@@ -628,7 +638,7 @@ func wave_end_colony() -> Dictionary:
 			h.take_honey(D.REHATCH_COST)
 			spawn_bee(h, "soldier")
 			hatched += 1
-	return {"made": made, "wasted": wasted, "repaired": repaired, "hatched": hatched}
+	return {"made": made, "wasted": wasted, "ate": ate, "starved": starved, "hatched": hatched}
 
 
 # --- Drawing ---------------------------------------------------------------------

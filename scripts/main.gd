@@ -41,7 +41,7 @@ const RULES := (
 	+ "6 letters: [b]wax comb[/b] on an empty frame, for when the frames fill up\n"
 	+ "7 letters: a [b]flower[/b] to plant. 8: a [b]propolis seal[/b] (no thieves today). 9-10: an [b]alarm call[/b]. 11+: a [b]heat ball[/b]\n"
 	+ "Pangram (all 7 letters): a new [b]queen[/b]. Tap an empty stand to split the hive: she moves in with frames of brood and honey from the selected hive. Words with a repeated letter raise [b]drones[/b]: she mates with up to 3 of them, and the more she meets, the faster she lays.\n\n"
-	+ "Honey is your health [i]and[/i] your money. Lose every hive and the run is over. Survive 10 waves and the black bear to win.\n\n"
+	+ "Your [b]bees[/b] are the hive's health: attackers kill bees, and a hive with no bees is lost. [b]Honey[/b] is their food (they eat every night) and your money. Lose every hive and the run is over. Survive 10 waves and the black bear to win.\n\n"
 	+ "Tap a hive to choose where new bees go. Tap it again to open it and set frames to brood or honey. At dawn the [b]Shop[/b] sells honey and buys boxes, medicine and gear."
 )
 const KIND_LABEL := {
@@ -846,7 +846,14 @@ func _wave_cleared() -> void:
 	if stolen > 0:
 		body += "  [color=#b04000]-%d stolen[/color]" % stolen
 	body += "\n%d bees raised      %d lost" % [bees_raised, lost_bees]
+	# Overnight the bees eat; honey is their food (David).
+	body += "\nBees ate %d %s" % [int(round(colony["ate"])), icon]
+	if colony["starved"] > 0:
+		body += "  [color=#b04000]%d starved![/color]" % colony["starved"]
 	body += "[/font_size]\n"
+	_unlock("bees_eat")
+	if colony["starved"] > 0:
+		tip("starved", [L.STARVED], true)
 	var won := 0
 	for g in goals:
 		var done: bool = g["have"] >= g["need"]

@@ -29,7 +29,9 @@ const START_DRAWN := [1, 2, 3, 4, 5]  # drawn at the start: 2 brood + 3 honey = 
 # A new deep comes set up the way bees build: brood in the middle, honey outside.
 const NEW_DEEP_FRAMES := ["honey", "brood", "brood", "brood", "brood", "brood", "brood", "honey"]
 const NEW_HIVE_DRAWN := [1, 2, 3, 4]  # a fresh swarm: 2 brood + 2 honey frames
-const HIVE_STRUCTURE := 100.0
+# The colony is the hive's health (David: honey is food, not health).
+const BEE_LIFE := 6.0         # harm to the colony that costs one bee
+const FOOD_PER_BEE := 0.3     # honey each bee eats overnight; short = bees starve
 const MAX_HIVES := 4              # prototype: one hive per slot on the map
 const BASE_WORKER_CAP := 3        # + drawn brood frames
 const BASE_SOLDIER_CAP := 3       # + drawn brood frames
@@ -51,7 +53,6 @@ const WORKER_SPEED := 120.0
 const WORKER_GATHER_TIME := 1.6
 const WORKER_HP := 10.0
 const NECTAR_PER_TRIP := 1.0
-const REPAIR_PER_WORKER := 8.0    # structure repaired per worker at wave end
 const WAVE_END_BONUS_HONEY := 4.0
 
 const SOLDIER_SPEED := 210.0
@@ -187,6 +188,11 @@ const GUIDE := {
 		"title": "How bees make honey",
 		"text": "Worker bees sip nectar from flowers and carry it home in a honey stomach. In the hive they pass it bee to bee, adding enzymes, then fan their wings to dry it out. When it is thick enough they seal it under wax caps.",
 		"wave_line": "Your workers just did what real bees do: forage, pass, fan, and cap.",
+	},
+	"bees_eat": {
+		"title": "Honey is bee food",
+		"text": "Bees don't make honey for us. It's their food. Nectar and honey give them energy to fly, keep warm and raise young. A colony needs plenty stored to get through a rainy spell, and through winter it may eat 60 pounds or more. Beekeepers only harvest the extra.",
+		"wave_line": "Honey is the colony's food. Beekeepers take only the extra.",
 	},
 	"age_jobs": {
 		"title": "Every worker has a job",

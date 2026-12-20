@@ -1,4 +1,6 @@
 extends SceneTree
+
+const D := preload("res://scripts/game_data.gd")
 ## Walks Brian's first-morning walkthrough headless: each step moves on when
 ## the player does what he asked.
 ## Run: godot --headless --path . -s tests/test_tutorial.gd
@@ -92,5 +94,20 @@ func _init() -> void:
 	main.field._defenses()
 	expect(dh.heatballs == 0, "a heat ball cooks the opossum")
 	dh.sealed = true
+	# The colony is the hive's health; honey is food.
+	var ch: Node2D = main.field.hives[0]
+	var pop0: int = ch.population()
+	ch.damage(D.BEE_LIFE)
+	expect(ch.population() == pop0 - 1, "harm costs a bee, got %d from %d" % [ch.population(), pop0])
+	ch.honey = 0.0
+	ch.nectar = 0.0
+	ch.young += 30   # more mouths than the overnight bonus honey can feed
+	var pop1: int = ch.population()
+	var night: Dictionary = main.field.wave_end_colony()
+	expect(night["starved"] > 0, "an empty hive starves bees overnight")
+	expect(ch.population() < pop1 + night["hatched"], "starving costs bees")
+	ch.damage(D.BEE_LIFE * 500.0)
+	await process_frame
+	expect(not ch.alive, "a hive with no bees is lost")
 	print("%d failures" % fails)
 	quit(1 if fails > 0 else 0)
