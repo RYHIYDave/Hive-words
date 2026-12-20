@@ -391,7 +391,7 @@ func _draw() -> void:
 	if selected and alive:
 		IsoScript.ground_ellipse(self, base + Vector2(0, 4), 60.0 + sin(bob * 4.0) * 3.0, Color(1, 0.95, 0.4, 0.9), 4.0)
 	# Shadow follows the sun across the day.
-	IsoScript.cast_shadow(self, base + Vector2(0, 6), 96, 70.0 + 24.0 * boxes.size(), 0.3)
+	IsoScript.box_shadow(self, base + Vector2(0, 4), 84, 60.0 + 24.0 * boxes.size(), 0.55)
 	var top := base + Vector2(0, -12)
 	if not alive:
 		IsoScript.cinder_block(self, base + Vector2(-18, -2), 30, 12)

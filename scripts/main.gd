@@ -86,6 +86,7 @@ var ui: Control
 var ui_theme: Theme
 var honey_label: Label
 var wave_label: Label
+var clock: Control
 var word_label: Label
 var result_label: Label
 ## Honey paid for the word being built, refunded if the hive has no room.
@@ -127,7 +128,6 @@ var dawn_left := 0.0
 var combo := 0
 var last_word_ms := -100000
 var pending_flowers := 0
-var buy_letters := false
 var goals: Array = []          # [{id, text, need, have}]
 var kills_today := 0
 var best_len_today := 0
@@ -139,6 +139,7 @@ var overlay_alt: Button
 var flash_rect: ColorRect
 # First-run walkthrough: "" when off, else spell, soldier, hive, inhive, start, day.
 var tut_step := ""
+var pointer_was := false
 var pointer: Control
 var hive_view: Control
 var map_picker: Control
@@ -192,6 +193,7 @@ func _tex_box(name: String, lip: int) -> StyleBoxTexture:
 
 
 ## Dark wooden sign buttons for things that sit on the meadow.
+const ClockScript := preload("res://scripts/clock.gd")
 const HONEY_ICON := preload("res://art/ui/honey.png")
 
 
@@ -284,7 +286,12 @@ func _build_ui() -> void:
 	ui.add_child(top_icon)
 	honey_label = _label("", Vector2(56, 0), Vector2(260, TOP_H), 28)
 	honey_label.add_theme_color_override("font_color", HONEY)
-	wave_label = _label("", Vector2(230, 0), Vector2(290, TOP_H), 22, HORIZONTAL_ALIGNMENT_CENTER)
+	wave_label = _label("", Vector2(296, 0), Vector2(236, TOP_H), 22, HORIZONTAL_ALIGNMENT_CENTER)
+	clock = ClockScript.new()
+	clock.position = Vector2(226, (TOP_H - 66) / 2.0)
+	clock.size = Vector2(66, 66)
+	clock.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ui.add_child(clock)
 	wave_label.add_theme_color_override("font_color", Color(1, 0.95, 0.85))
 	guide_button = _button("Field guide", Vector2(540, 14), Vector2(166, 52), _open_guide, 20)
 	boss_bar = ProgressBar.new()
@@ -477,24 +484,10 @@ func _show_overlay(title: String, body: String, button: String, action: String) 
 	overlay.position.y = maxf(90.0, (1280.0 - overlay.get_combined_minimum_size().y) / 2.0 - 60.0)
 
 
-## Dusk: fresh letters for tomorrow, paid in cash (honey is sold to cover it).
+## Dusk: a trip to the bee supply store on the way home (David).
 func _on_overlay_alt() -> void:
-	if buy_letters:
-		buy_letters = false
-		cash += D.PUZZLE_COST
-		overlay_alt.text = "Buy new letters for tomorrow ($%d)" % D.PUZZLE_COST
-		return
-	var short: int = D.PUZZLE_COST - cash
-	if short > 0:
-		if _spare_honey() < short or not _spend(float(short)):
-			overlay_alt.text = "Need $%d (not enough spare honey to sell)" % D.PUZZLE_COST
-			return
-		cash += short
-	cash -= D.PUZZLE_COST
-	buy_letters = true
-	sfx.play("comb")
-	overlay_alt.text = "New letters bought! (tap to undo)"
-	_refresh()
+	overlay.visible = false
+	_open_shop()
 
 
 func _on_overlay_button() -> void:
@@ -591,7 +584,15 @@ func _tut_event(ev: String) -> void:
 		["spell", "word"]:
 			_tutorial("soldier")
 		["soldier", "word"]:
-			_tutorial("hive")
+			# Done for day 1. The hive, defense and longer words come later,
+			# when they matter (David: too much, too fast).
+			tut_step = ""
+			field.hold_spawns = false
+			pointer.point_at(Rect2())
+			for id in ["tutorial", "kind_young", "kind_worker", "release", "dawn_timer", "hive_open"]:
+				tips_seen[id] = true
+			_save_tips()
+			brian.say([L.TUT_DONE], true)
 		["hive", "open"]:
 			_tutorial("inhive")
 		["inhive", "close"]:
@@ -661,11 +662,9 @@ func new_run() -> void:
 	guide_queue = []
 	build_words = 0
 	pending_flowers = 0
-	buy_letters = false
 	_reset_wave_stats()
 	result_label.text = ""
 	_pick_goals()
-	_preview_wave()
 	# The first day starts right away: bees forage while Brian shows you around.
 	dawn_left = 0.0
 	phase = "build"
@@ -705,28 +704,6 @@ func _sunlight(delta: float) -> void:
 	field.modulate = c
 
 
-const ENEMY_PLURAL := {"yellowjacket": "yellowjackets", "ant": "ant swarms", "raccoon": "raccoons",
-	"opossum": "opossums", "bear": "black bear", "skunk": "skunks", "wasp": "wasps", "mouse": "mice"}
-
-
-## Says what's coming today, so the player knows what to build for.
-func _preview_wave() -> void:
-	if wave_index >= D.WAVES.size():
-		return
-	var counts := {}
-	for g in D.WAVES[wave_index].get("groups", []):
-		counts[g[0]] = counts.get(g[0], 0) + int(g[1])
-	var parts: Array = []
-	for k in counts:
-		var n: int = counts[k]
-		var nm: String = ENEMY_PLURAL.get(k, k + "s") if n > 1 else String(k)
-		parts.append("%d %s" % [n, nm] if k != "bear" else "the black bear")
-	if parts.is_empty():
-		return
-	toast("Today: " + ", ".join(parts), 3.5)
-
-
-## Shrinks a label's font until its text fits its box (no clipped lines).
 func _fit(l: Label, base: int, smallest: int) -> void:
 	var key := l.get_instance_id()
 	if fitted.get(key, "") == l.text:
@@ -780,9 +757,11 @@ func _start_dawn() -> void:
 				alert("Hive beetles in Hive %d!" % (h.slot_index + 1), "danger", 4.0)
 				tip("beetles", [L.BEETLES])
 	tip("dawn_timer", [L.DAWN_TIMER])
+	var day := wave_index + 1
+	if L.DAY_TIPS.has(day):
+		tip("day_tip_%d" % day, [L.DAY_TIPS[day]], true)
 	_set_light(DAWN)
 	_pick_goals()
-	_preview_wave()
 
 
 const GOAL_POOL := ["words", "long", "kills", "combo", "nosteal", "bees"]
@@ -794,6 +773,8 @@ func _pick_goals() -> void:
 	var ids: Array = GOAL_POOL.duplicate()
 	ids.shuffle()
 	var day := wave_index + 1
+	if D.WAVES[wave_index]["groups"].is_empty():
+		ids = ids.filter(func(i): return i not in ["kills", "nosteal"])
 	for id in ids.slice(0, 3):
 		match id:
 			"words":
@@ -853,12 +834,8 @@ func _start_wave() -> void:
 	_set_light(Color.WHITE)
 	var wave: Dictionary = D.WAVES[wave_index]
 	field.start_wave(wave, wave_index)
-	if wave.get("boss", false):
-		toast("Here comes the black bear!", 3.0)
-	elif wave.get("hazard", "") == "varroa":
-		toast("Wave %d. Watch your workers for mites." % (wave_index + 1), 2.5)
-	else:
-		toast("The sun's up. Bees are flying!", 1.8)
+	# No preview of the day's critters (David): you find out when they show up.
+	toast("The sun's up. Bees are flying!", 1.8)
 	_refresh()
 
 
@@ -902,29 +879,13 @@ func _wave_cleared() -> void:
 		_show_overlay("You beat the black bear!", body, "Play again", "restart")
 		phase = "over"
 		return
-	var next_wave: Dictionary = D.WAVES[wave_index + 1]
-	body += "\n\n[b]Tomorrow:[/b] " + _wave_preview(next_wave)
 	if fresh:
 		body += "\n[color=#8a5a10]New in the Field guide[/color]"
 	body += "[/center]"
 	_set_light(Color(0.95, 0.72, 0.62))
 	_show_overlay("Dusk, day %d" % (wave_index + 1), body, "Sleep till dawn", "next_wave")
-
-
-func _wave_preview(wave: Dictionary) -> String:
-	var parts: Array = []
-	for g in wave["groups"]:
-		var k: String = g[0]
-		var n: int = g[1]
-		var nm: String = "ant column" if k == "ant" else String(D.ENEMIES[k]["name"]).to_lower()
-		if n != 1 and k != "bear":
-			nm += "s"
-		var from: String = "" if g[2] == "any" else " from the %s" % g[2]
-		parts.append("%d %s%s" % [n, nm, from])
-	var s := ", ".join(parts)
-	if wave.get("hazard", "") == "varroa":
-		s += ", plus [color=#b04000]varroa mites[/color]"
-	return s
+	overlay_alt.text = "Go to the store"
+	overlay_alt.visible = true
 
 
 func _score() -> int:
@@ -1386,7 +1347,7 @@ func _debug_boxes() -> void:
 
 ## Safe to open hives and shop: early morning, or daytime with no critters around.
 func _calm() -> bool:
-	return phase == "build" or (phase == "wave" and field.living_enemies() == 0)
+	return phase in ["build", "tally"] or (phase == "wave" and field.living_enemies() == 0)
 
 
 func _open_hive() -> void:
@@ -1399,22 +1360,21 @@ func _open_hive() -> void:
 	hive_view.open(h, "Hive %d" % (h.slot_index + 1), {
 		"workers": field.bees_of(h, "worker"), "soldiers": field.bees_of(h, "soldier"),
 		"nurses": h.nurses, "drones": drones})
-	# Brian shrinks to a strip under the hive panel so he never covers it.
-	brian.set_compact(true)
-	brian.position.y = 1280.0 - 107.0
+	# Brian steps out while the hive is open, so nothing covers it (David).
+	brian.set_hold(true)
+	pointer_was = pointer.visible
+	pointer.visible = false
 	sfx.play("tap")
 	_unlock("langstroth")
 	if tut_step == "hive":
 		_tut_event("open")
-	else:
-		tip("hive_open", L.HIVE_OPEN, true)
 	_refresh()
 
 
 func _close_hive() -> void:
 	hive_view.visible = false
-	brian.set_compact(false)
-	brian.position.y = FIELD_Y + FieldScript.SIZE.y - 186
+	brian.set_hold(false)
+	pointer.visible = pointer_was and tut_step != ""
 	_refresh()
 	_tut_event("close")
 
@@ -1543,6 +1503,8 @@ func _close_shop() -> void:
 	shop_view.visible = false
 	brian.position.y = FIELD_Y + FieldScript.SIZE.y - 186
 	_refresh()
+	if phase == "tally":
+		overlay.visible = true   # back to the dusk report
 
 
 ## Why an item can't be bought right now ("" = it can).
@@ -1889,12 +1851,26 @@ func _close_words() -> void:
 	_refresh()
 
 
+## Time of day for the clock: dawn runs 5:30 to 6:00, the day 6 AM to 7 PM,
+## dusk is 8 PM.
+func _clock_hours() -> float:
+	match phase:
+		"build":
+			return 5.5 + 0.5 * (1.0 - dawn_left / maxf(D.DAWN_TIME, 0.01))
+		"wave":
+			return 6.0 + 13.0 * clampf(field.day_progress(), 0.0, 1.0)
+		"tally":
+			return 20.0
+	return 6.0
+
+
 func _refresh() -> void:
 	if words_button and puzzle:
 		words_button.text = "Words %d/%d" % [puzzle.found_this_wave.size(), puzzle.words.size()]
 		words_button.visible = not (hive_view.visible or shop_view.visible or words_view.visible)
 	honey_label.text = "%d    $%d" % [int(field.total_honey()), cash]
 	wave_label.text = "%s, day %d / %d" % [D.SEASON, mini(wave_index + 1, D.WAVES.size()), D.WAVES.size()]
+	clock.set_time(_clock_hours())
 	if phase == "build":
 		wave_label.text += "\nDawn  0:%02d" % int(ceil(dawn_left))
 	elif phase == "wave":
@@ -1959,6 +1935,8 @@ func _refresh() -> void:
 
 
 func _process(delta: float) -> void:
+	if clock:
+		clock.set_time(_clock_hours())
 	if alert_time > 0.0:
 		alert_time -= delta
 		if alert_time <= 0.0:
@@ -1987,6 +1965,7 @@ func _process(delta: float) -> void:
 			var bound: bool = h.honey_bound()
 			if bound and not bound_seen.get(h, false):
 				alert("Hive %d's frames are full! Harvest or add comb." % (h.slot_index + 1), "info", 4.0)
+				tip("hive_room", [L.HIVE_ROOM], true)
 			bound_seen[h] = bound
 		# Small hive beetle larvae spoil honey through the day.
 		if not field.hold_spawns:

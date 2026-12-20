@@ -6,6 +6,7 @@ extends Node2D
 ## The node's origin is the flower head the bees visit; the plant's base sits
 ## a little below it.
 
+const IsoScript := preload("res://scripts/iso.gd")
 const MAX_NECTAR := 3.0
 const REGEN := 0.22
 const KINDS := ["dandelion", "goldenrod", "clover", "star_thistle"]
@@ -66,9 +67,8 @@ func _draw() -> void:
 	if SPRITES.has(kind):
 		_draw_sprite()
 		return
-	draw_set_transform(Vector2(5, 20), 0, Vector2(1, 0.45))
-	draw_circle(Vector2.ZERO, 13.0, Color(0, 0, 0, 0.16))
-	draw_set_transform(Vector2.ZERO, 0, Vector2.ONE)
+	# Shadow follows the sun, like the hive's.
+	IsoScript.cast_shadow(self, Vector2(0, 20), 18, 40, 0.26)
 	match kind:
 		"dandelion": _draw_dandelion()
 		"goldenrod": _draw_goldenrod()
@@ -92,9 +92,8 @@ func _draw_sprite() -> void:
 		draw_circle(Vector2.ZERO, 8.0, _dull(Color(0.9, 0.8, 0.3)))
 		return
 	var w := h * tex.get_width() / float(tex.get_height())
-	# Soft contact shadow, then the plant swaying gently about its base.
-	draw_set_transform(ground + Vector2(4, 0), 0, Vector2(1, 0.4))
-	draw_circle(Vector2.ZERO, w * 0.42, Color(0, 0, 0, 0.18))
+	# Sun-following shadow (as for the hive), then the plant swaying about its base.
+	IsoScript.cast_shadow(self, ground, w * 0.7, h, 0.24)
 	draw_set_transform(ground, sin(sway * 0.9) * 0.035, Vector2.ONE)
 	var tint := _dull(Color.WHITE)
 	if nectar < 1.0:

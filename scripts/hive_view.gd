@@ -15,6 +15,12 @@ signal closed
 const D := preload("res://scripts/game_data.gd")
 const Hive3DScript := preload("res://scripts/hive3d.gd")
 const HONEY_ICON := preload("res://art/ui/honey.png")
+const BEE_ICON := preload("res://art/bees/worker.png")
+# Tabs show a crop of the real frame photo, plus an icon: a bee for brood
+# (baby bees), a honey drop for honey. Flat brown/gold read badly (David).
+const TAB_BROOD := preload("res://art/hive3d/frame_brood.png")
+const TAB_HONEY := preload("res://art/hive3d/frame_honey_capped.png")
+const TAB_SUPER := preload("res://art/hive3d/super_honey_capped.png")
 
 const PANEL := Rect2(20, 92, 680, 1074)
 const VIEW := Rect2(30, 236, 660, 500)
@@ -301,17 +307,12 @@ func _draw_tabs() -> void:
 		for fi in n:
 			var f: Dictionary = frames[fi]
 			var r := Rect2(TABS.position.x + fi * w + 3, TABS.position.y + row * row_h + 3, w - 6, row_h - 6)
-			var col := Color(0.93, 0.88, 0.78)
-			if f["drawn"]:
-				col = Color(0.55, 0.33, 0.12) if f["use"] == "brood" else Color(1, 0.76, 0.18)
 			var a := _action_for(bi, fi)
 			if a == "harvest" and not hive.honey_bound():
 				a = ""
 			if a != "" or f.has("qcell"):
 				draw_rect(r.grow(3), Color(1, 0.85, 0.2, 0.35 + 0.5 * pulse), false, 4.0)
-			draw_rect(r, col)
-			if not f["drawn"]:
-				draw_rect(r, Color(0.7, 0.6, 0.45), false, 2.0)
+			_draw_tab_face(r, f, hive.boxes[bi]["type"] == "deep", a == "" and not f.has("qcell"))
 			var here := Vector2i(bi, fi)
 			if here == scrub or here == held:
 				draw_rect(r.grow(2), INK, false, 3.0)
@@ -332,3 +333,30 @@ func _draw_tabs() -> void:
 			elif a == "harvest":
 				draw_rect(Rect2(c + Vector2(-s * 0.55, -s * 0.4), Vector2(s * 1.1, s * 1.1)), Color(1, 0.95, 0.8))
 				draw_rect(Rect2(c + Vector2(-s * 0.65, -s * 0.75), Vector2(s * 1.3, s * 0.4)), Color(0.85, 0.55, 0.2))
+
+
+## A tab: the frame's photo (center crop) with a brood or honey icon.
+## Bare foundation is a pale empty slot.
+func _draw_tab_face(r: Rect2, f: Dictionary, deep: bool, show_icon: bool) -> void:
+	if not f["drawn"]:
+		draw_rect(r, Color(0.96, 0.92, 0.82))
+		draw_rect(r, Color(0.7, 0.6, 0.45), false, 2.0)
+		return
+	var brood: bool = f["use"] == "brood"
+	var tex: Texture2D = TAB_BROOD if brood else (TAB_HONEY if deep else TAB_SUPER)
+	var ts := tex.get_size()
+	# Crop the middle of the photo to the tab's shape.
+	var aspect := r.size.x / r.size.y
+	var src_h := ts.y * 0.55
+	var src := Rect2(ts.x / 2 - src_h * aspect / 2, ts.y / 2 - src_h / 2, src_h * aspect, src_h)
+	draw_texture_rect_region(tex, r, src)
+	draw_rect(r, Color(0.45, 0.28, 0.08), false, 2.0)
+	if not show_icon:
+		return
+	var icon: Texture2D = BEE_ICON if brood else HONEY_ICON
+	var s := minf(r.size.y - 6, 26.0)
+	var isz := icon.get_size()
+	var w := s * isz.x / isz.y
+	var c := r.get_center()
+	draw_circle(c, s * 0.62, Color(1, 0.98, 0.9, 0.85))
+	draw_texture_rect(icon, Rect2(c - Vector2(w, s) / 2, Vector2(w, s)), false)

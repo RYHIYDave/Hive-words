@@ -5,6 +5,7 @@ extends RefCounted
 
 # --- Colony -----------------------------------------------------------------
 const START_HONEY := 30.0
+const START_BEES := {"soldier": 3, "worker": 2}  # a small colony to start, so day 1 is survivable
 # A hive is a stack of Langstroth boxes. Deeps hold brood or honey frames,
 # honey supers (above a queen excluder) hold honey only. Each 3-letter word
 # draws out wax comb on the next empty frame.
@@ -78,10 +79,9 @@ const WORD_COST := {"young": 1.0, "soldier": 3.0, "worker": 2.0, "nurse": 3.0, "
 const DAWN_TIME := 15.0          # seconds of early morning; the day starts on its own
 const EARLY_CASH_EVERY := 5.0    # $1 for every this many seconds of dawn skipped
 const DAY_MIN := 150.0           # the day lasts at least this long
-const FIRST_SPAWN := 20.0       # a quiet start to each day before anything shows up
+const FIRST_SPAWN := 60.0       # a quiet first minute each day to find words
 const DAY_SPAWN_FRACTION := 0.75 # attackers arrive over this part of the day
 const WARN_TIME := 8.0           # seconds of warning before an attacker shows up
-const PUZZLE_COST := 8           # cash for fresh letters at dusk
 const FREE_PUZZLE_AT := 0.7      # letters picked this clean are replaced free
 const COMBO_WINDOW := 6.0        # seconds between words to keep a combo going
 const COMBO_MAX := 5
@@ -145,21 +145,21 @@ const ENEMIES := {
 		"behavior": "eater", "eat": 4.0, "smash": 4.0, "radius": 38.0, "boss": true,
 	},
 }
-const ANT_COLUMN_SIZE := 6
+const ANT_COLUMN_SIZE := 4
 
 # --- Waves ------------------------------------------------------------------
 # Each group: enemy kind, count, edge ("left", "right", "top", "any").
 # "ant" groups spawn as columns of ANT_COLUMN_SIZE ants each.
 const WAVES := [
-	{"groups": [["yellowjacket", 2, "top"], ["ant", 1, "left"]]},
-	{"groups": [["yellowjacket", 4, "any"], ["ant", 1, "right"]]},
-	{"groups": [["raccoon", 1, "left"], ["yellowjacket", 4, "top"]]},
-	{"groups": [["ant", 2, "any"], ["yellowjacket", 5, "any"]], "hazard": "varroa"},
+	{"groups": []},   # day 1: no critters, just build up the colony (David)
+	{"groups": [["yellowjacket", 1, "top"]]},
+	{"groups": [["yellowjacket", 2, "any"]]},
+	{"groups": [["ant", 1, "left"], ["yellowjacket", 2, "top"]]},
+	{"groups": [["raccoon", 1, "left"], ["yellowjacket", 3, "top"]]},
+	{"groups": [["ant", 2, "any"], ["yellowjacket", 4, "any"]], "hazard": "varroa"},
 	{"groups": [["opossum", 1, "right"], ["raccoon", 1, "left"], ["yellowjacket", 4, "top"]]},
 	{"groups": [["raccoon", 2, "any"], ["ant", 2, "any"], ["yellowjacket", 6, "any"]]},
-	{"groups": [["opossum", 2, "any"], ["yellowjacket", 6, "top"]], "hazard": "varroa"},
-	{"groups": [["raccoon", 2, "left"], ["opossum", 2, "right"], ["ant", 2, "any"], ["yellowjacket", 7, "any"]]},
-	{"groups": [["raccoon", 3, "any"], ["opossum", 2, "any"], ["ant", 3, "any"], ["yellowjacket", 9, "any"]]},
+	{"groups": [["opossum", 2, "any"], ["raccoon", 2, "any"], ["yellowjacket", 6, "top"]], "hazard": "varroa"},
 	{"groups": [["bear", 1, "top"], ["yellowjacket", 6, "any"], ["ant", 2, "any"]], "boss": true},
 ]
 # Enemy health grows each wave: hp * (1 + HP_GROWTH * wave_index).
